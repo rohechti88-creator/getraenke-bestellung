@@ -317,6 +317,9 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
   <div class="g2">
    <div><label for="cNum">Nächste Bon-Nummer</label><input id="cNum" inputmode="numeric" maxlength="3"></div>
    <div><label for="cPr">Theken-Bon</label><select id="cPr"><option value="on">drucken</option><option value="off">nicht drucken (Test)</option></select></div>
+   <div><label for="cIp">Drucker-IP (Druckbrücke)</label><input id="cIp" inputmode="decimal" placeholder="192.168.0.129"></div>
+   <div><label>&nbsp;</label><button id="aTest" type="button" style="width:100%;height:54px;border-radius:8px;background:#fff;box-shadow:0 4px 0 #d6d0dc;font:700 17px Fira,sans-serif">Testdruck</button></div>
+   <div style="grid-column:1/-1;color:var(--mute);font-size:15px" id="brInfo"></div>
    <div><label for="cFs">Vollbild &amp; Sperre</label><select id="cFs"><option value="on">an</option><option value="off">aus</option></select></div>
    <div><label for="cPin">Neue PIN (4 Ziffern, leer = bleibt)</label><input id="cPin" inputmode="numeric" maxlength="4"></div>
   </div>
@@ -355,7 +358,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('gb_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('gb_'+k,JSON.stringify(v))}catch(e){}}};
-let cfg=Object.assign({title:'Louis & Nico',sub:'feiern Geburtstag',shots:['','',''],print:'on',fs:'on',pin:'1234'},store.get('cfg',{}));
+let cfg=Object.assign({title:'Louis & Nico',sub:'feiern Geburtstag',shots:['','',''],print:'on',fs:'on',pin:'1234',pip:'192.168.0.129'},store.get('cfg',{}));
 let hist=store.get('hist',[]).filter(o=>o.num);
 let num=store.get('num',0);
 let unlocked=false;
@@ -537,7 +540,34 @@ let printing=false;
 function fillBon(o){
   $('#bon').innerHTML=`<small>Nummer</small><div class="num">${o.num}</div><ul>${o.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.n)}</li>`).join('')}</ul>`;
 }
-function doPrint(){printing=true;setTimeout(()=>{try{window.print()}catch(e){}setTimeout(()=>printing=false,1500)},80)}
+function winPrint(){printing=true;setTimeout(()=>{try{window.print()}catch(e){}setTimeout(()=>printing=false,1500)},80)}
+/* ---------- Druckbrücke (Party-Druckbrücke auf dem Mac, gleiche Technik wie CaSa Hub: ESC/POS an Port 9100) ---------- */
+const CP858={"ä":0x84,"ö":0x94,"ü":0x81,"Ä":0x8E,"Ö":0x99,"Ü":0x9A,"ß":0xE1,"€":0xD5,"é":0x82,"–":0x2D,"„":0x22,"“":0x22,"×":0x78};
+function bonBytes(o,test){const b=[0x1B,0x40,0x1B,0x74,19];
+  const line=(s,{a=1,bold=0,sz=0}={})=>{b.push(0x1B,0x61,a,0x1B,0x45,bold,0x1D,0x21,sz);for(const ch of String(s)){const c=ch.charCodeAt(0);b.push(c<128?c:(CP858[ch]!=null?CP858[ch]:0x3F))}b.push(0x0A)};
+  const wrap=(s,w)=>{const out=[];let cur='';String(s).split(/\s+/).forEach(wd=>{if(!cur)cur=wd;else if((cur+' '+wd).length<=w)cur+=' '+wd;else{out.push(cur);cur='   '+wd}});if(cur)out.push(cur);return out};
+  if(test){line('TESTDRUCK',{bold:1,sz:0x11});line('Party-Druckbrücke ok');line('Umlaute: ä ö ü ß €')}
+  else{line('NUMMER',{bold:1});line(String(o.num),{bold:1,sz:0x55});line('-'.repeat(42),{a:0});
+    o.items.forEach(i=>wrap(i.q+'x '+i.n,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11})));
+    line('-'.repeat(42),{a:0});line(new Date(o.ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr',{a:1})}
+  b.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x61,0,0x1B,0x64,4,0x1D,0x56,66,0);return b}
+const BR={ok:null,t:0};
+async function hasBridge(){if(location.protocol!=='http:')return false;if(BR.ok!==null&&Date.now()-BR.t<20000)return BR.ok;
+  try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),2500);const r=await fetch('/bridge',{cache:'no-store',signal:c.signal});clearTimeout(tm);const j=await r.json();BR.ok=!!j.ok}catch(e){BR.ok=false}
+  BR.t=Date.now();return BR.ok}
+async function bridgePrint(o,test){const bytes=bonBytes(o,test);let bin='';bytes.forEach(v=>bin+=String.fromCharCode(v));
+  const c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);
+  try{const r=await fetch('/print',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:cfg.pip||'192.168.0.129',port:9100,data:btoa(bin),note:test?'Testdruck':'Nr. '+o.num}),signal:c.signal});
+    const j=await r.json().catch(()=>({}));if(!j.ok)throw new Error(j.error||'Druckbrücke meldet Fehler')}finally{clearTimeout(tm)}}
+let lastBon=null;
+async function doPrint(o){o=o||lastBon;if(!o)return;
+  if(await hasBridge()){try{await bridgePrint(o);return}catch(e){console.warn(e);BR.ok=null}}
+  fillBon(o);winPrint()}
+async function brStatus(){const el=$('#brInfo');el.textContent='Druckbrücke wird gesucht …';const ok=await hasBridge();
+  el.textContent=ok?'Druckbrücke verbunden: Bons gehen direkt an den Drucker '+(cfg.pip||'192.168.0.129')+'.':'Keine Druckbrücke: Bons gehen über das Druckfenster. Für Direktdruck die Seite über die Adresse der Party-Druckbrücke öffnen.'}
+$('#aTest').onclick=async()=>{const el=$('#brInfo');cfg.pip=$('#cIp').value.trim()||'192.168.0.129';
+  if(!(await hasBridge())){el.textContent='Keine Druckbrücke erreichbar. Läuft das Fenster auf dem Mac, und ist die Seite über http://…:9181 geöffnet?';return}
+  el.textContent='Testdruck wird gesendet …';try{await bridgePrint(null,true);el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
 $('#next').onclick=()=>{
   const it=items();if(!it.length)return;
   num=num>=999?1:num+1;store.set('num',num);
@@ -545,7 +575,7 @@ $('#next').onclick=()=>{
   hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);
   fillBon(o);
   party(o,addStats(it));
-  if(cfg.print==='on')doPrint();
+  lastBon=o;if(cfg.print==='on')doPrint(o);
   clearTimeout(window._rt);window._rt=setTimeout(reset,11000);
 };
 $('#s3').onclick=()=>{if(Date.now()-partyAt>4500)reset()};
@@ -639,20 +669,20 @@ $('#pp').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b
 
 function openAdm(){
   $('#cT').value=cfg.title;$('#cS').value=cfg.sub;cfg.shots.forEach((s,i)=>$('#sh'+i).value=s);
-  $('#cNum').value=num>=999?1:num+1;$('#cPr').value=cfg.print;$('#cFs').value=cfg.fs;$('#cPin').value='';$('#msg').textContent='';
+  $('#cNum').value=num>=999?1:num+1;$('#cPr').value=cfg.print;$('#cIp').value=cfg.pip||'192.168.0.129';brStatus();$('#cFs').value=cfg.fs;$('#cPin').value='';$('#msg').textContent='';
   $('#hist').innerHTML=hist.length?hist.map((o,i)=>`<div><b>${o.num}</b><span>${new Date(o.ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${o.items.map(x=>x.q+'× '+esc(x.n)).join(', ')}</span><button data-r="${i}">Nachdrucken</button></div>`).join(''):'<p style="color:var(--mute)">Noch keine Bestellungen.</p>';
   const st=getStats(),en=Object.entries(st.c).sort((a,b)=>b[1]-a[1]);
   $('#stat').innerHTML=en.length?en.map(([n,q])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ddd6e4"><span>${esc(n)}</span><b>${q}× · ${fmtL(q*vol(n)[0])}</b></div>`).join(''):'<p style="color:var(--mute)">Heute noch nichts verkauft.</p>';
   $('#adm').classList.add('on');
 }
 $('#aStat').onclick=()=>{store.set('stats',{day:dayKey(),c:{}});$('#stat').innerHTML='<p style="color:var(--mute)">Zurückgesetzt.</p>'};
-$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;fillBon(hist[+b.dataset.r]);doPrint()});
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;doPrint(hist[+b.dataset.r])});
 $('#aSave').onclick=()=>{
   const np=$('#cPin').value.trim(),nn=parseInt($('#cNum').value,10);
   if(np&&!/^\d{4}$/.test(np)){$('#msg').textContent='Die PIN muss aus 4 Ziffern bestehen.';return}
   if(!(nn>=1&&nn<=999)){$('#msg').textContent='Die Nummer muss zwischen 1 und 999 liegen.';return}
   num=nn-1;store.set('num',num);
-  cfg={title:$('#cT').value.trim()||'Louis & Nico',sub:$('#cS').value.trim(),shots:[0,1,2].map(i=>$('#sh'+i).value.trim()),print:$('#cPr').value,fs:$('#cFs').value,pin:np||cfg.pin};
+  cfg={title:$('#cT').value.trim()||'Louis & Nico',sub:$('#cS').value.trim(),shots:[0,1,2].map(i=>$('#sh'+i).value.trim()),print:$('#cPr').value,pip:($('#cIp').value.trim()||'192.168.0.129'),fs:$('#cFs').value,pin:np||cfg.pin};
   store.set('cfg',cfg);renderMenu();reset();unlocked=false;
   $('#adm').classList.remove('on');
   if(cfg.fs==='on'&&!fsEl())enterFs();
