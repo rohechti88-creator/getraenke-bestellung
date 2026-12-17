@@ -726,7 +726,11 @@ function renderMenu(){
   let si=0;const nav=[];
   const sec=g=>{const id='sec'+(si++);nav.push(`<button style="--h:${g.h}" data-go="${id}">${esc(g.t)}</button>`);return `<div class="sec" style="--h:${g.h};--f:${g.f||1}"><h2 id="${id}">${esc(g.t)}</h2><div class="cg" style="--k:${g.k};--rows:${g.rows}">${
     g.items.map(i=>{DR[i.n]=i;return `<button class="tile ${i.cl||''}" data-n="${esc(i.n)}" style="--c:${i.c}${i.span?';grid-column:span '+i.span:''}"><div class="ill">${i.f()}</div><div class="lab">${i.d?`<small>${esc(i.d)}</small>`:''}<b>${esc(i.l||i.n)}</b></div><span class="cnt"></span></button>`}).join('')}</div></div>`};
-  $('#cols').innerHTML=menu().map(col=>`<div class="col">${col.map(sec).join('')}</div>`).join('');
+  let cols=menu();
+  /* Handy: Bier, Aperol und Longdrinks nach oben, der Rest darunter */
+  if(ONLINE){const all=cols.flat(),by=t=>all.find(g=>g.t===t),wein=by('Wein & Aperitifs'),isA=i=>i.n==='Aperol Spritz';
+    cols=[[by('Biere'),Object.assign({},wein,{t:'Aperol',items:wein.items.filter(isA)}),by('Longdrinks'),by('Shots'),Object.assign({},wein,{t:'Wein',items:wein.items.filter(i=>!isA(i))}),by('Softdrinks')].filter(Boolean)]}
+  $('#cols').innerHTML=cols.map(col=>`<div class="col">${col.map(sec).join('')}</div>`).join('');
   $('#snav').innerHTML=nav.join('');
   $('#t1').textContent=cfg.title;$('#t2').textContent=cfg.sub;
   $('#lockT').textContent=cfg.title;$('#lockS').textContent=cfg.sub;
