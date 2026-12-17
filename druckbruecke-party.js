@@ -1,15 +1,38 @@
 /* Party-Druckbrücke (Getränke-Bestellung Louis & Nico)
-   Gleiche Technik wie die CaSa Druck-Brücke (tools/druckbruecke.js im CaSa Hub):
-   Bons gehen als ESC/POS an Port 9100 des Epson-Bondruckers.
-   Zusätzlich liefert sie die Bestellseite aus, damit das iPad sie über das Netzwerkkabel öffnen kann:
-     iPad: http://<IP dieses Macs>:9181   (im Mondo-Netz: http://192.168.0.10:9181)
-   Start: node druckbruecke-party.js   (oder Doppelklick auf „Party-Druckbrücke starten“) */
-const http=require("http"),net=require("net"),os=require("os"),fs=require("fs"),path=require("path");
-const PORT=+process.env.PORT||9181,HOST=process.env.HOST||"0.0.0.0",DIR=__dirname;
+   Gleiche Technik wie die CaSa Druck-Brücke: Bons gehen als ESC/POS an Port 9100 des Epson-Bondruckers.
+   - liefert die Bestellseite ans iPad aus:  http://<IP dieses Macs>:9181
+   - vergibt die Nummern und führt die Top 5 des Tages (für iPad und Handys gemeinsam)
+   - nimmt Handy-Bestellungen über den QR-Code an (über ntfy.sh, Thema aus TOPIC bzw. party-config.json)
+   Start: TOPIC=<geheimes-thema> node druckbruecke-party.js   (oder Doppelklick auf „Party-Druckbrücke starten“) */
+const http=require("http"),https=require("https"),net=require("net"),os=require("os"),fs=require("fs"),path=require("path");
+const PORT=+process.env.PORT||9181,HOST=process.env.HOST||"0.0.0.0",DIR=__dirname,CFG_FILE=path.join(DIR,"party-config.json");
 const lan=ip=>/^(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+$/.test(ip);
 const log=(...a)=>console.log(new Date().toLocaleTimeString("de-DE"),...a);
 function send(res,code,obj){res.writeHead(code,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});res.end(JSON.stringify(obj))}
 function myIps(){return Object.values(os.networkInterfaces()).flat().filter(i=>i&&i.family==="IPv4"&&!i.internal).map(i=>i.address)}
+
+/* ---------- Einstellungen, Nummern, Tagesstatistik (Tag läuft von 6 bis 6 Uhr) ---------- */
+let CFG={printerIp:"192.168.0.129",topic:"",num:0,day:"",stats:{},lastId:""};
+try{Object.assign(CFG,JSON.parse(fs.readFileSync(CFG_FILE,"utf8")))}catch(e){}
+if(process.env.TOPIC)CFG.topic=process.env.TOPIC.trim();
+if(process.env.PRINTER)CFG.printerIp=process.env.PRINTER.trim();
+const save=()=>{try{fs.writeFileSync(CFG_FILE,JSON.stringify(CFG,null,1))}catch(e){log("Konnte Einstellungen nicht speichern:",e.message)}};
+function dayKey(){const d=new Date(Date.now()-6*3600e3);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function stats(){if(CFG.day!==dayKey()){CFG.day=dayKey();CFG.stats={}}return CFG.stats}
+
+/* ---------- Bon als ESC/POS (Codepage 858 für Umlaute und €) ---------- */
+const CP858={"ä":0x84,"ö":0x94,"ü":0x81,"Ä":0x8E,"Ö":0x99,"Ü":0x9A,"ß":0xE1,"€":0xD5,"é":0x82,"è":0x8A,"à":0x85,"–":0x2D,"„":0x22,"“":0x22,"”":0x22,"’":0x27,"×":0x78};
+function bon(o,test){const b=[0x1B,0x40,0x1B,0x74,19];
+  const line=(s,{a=1,bold=0,sz=0}={})=>{b.push(0x1B,0x61,a,0x1B,0x45,bold,0x1D,0x21,sz);for(const ch of String(s)){const c=ch.charCodeAt(0);b.push(c<128?c:(CP858[ch]!=null?CP858[ch]:0x3F))}b.push(0x0A)};
+  const wrap=(s,w)=>{const out=[];let cur="";String(s).split(/\s+/).forEach(wd=>{if(!cur)cur=wd;else if((cur+" "+wd).length<=w)cur+=" "+wd;else{out.push(cur);cur="   "+wd}});if(cur)out.push(cur);return out};
+  if(test){line("TESTDRUCK",{bold:1,sz:0x11});line("Party-Druckbrücke ok");line("Umlaute: ä ö ü ß €")}
+  else{line(o.src==="handy"?"HANDY-BESTELLUNG":"NUMMER",{bold:1});line(String(o.num),{bold:1,sz:0x55});
+    if(o.name)wrap(o.name,21).forEach(l=>line(l,{bold:1,sz:0x11}));
+    line("-".repeat(42),{a:0});
+    o.items.forEach(i=>wrap(i.q+"x "+i.n,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11})));
+    if(o.note){line("-".repeat(42),{a:0});wrap("Hinweis: "+o.note,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11}))}
+    line("-".repeat(42),{a:0});line(new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr",{a:1})}
+  b.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x61,0,0x1B,0x64,4,0x1D,0x56,66,0);return Buffer.from(b)}
 
 /* Drucker im Netz suchen (Port 9100), wie bei der CaSa Druck-Brücke */
 function probe(ip,port,ms){return new Promise(r=>{const s=net.connect({host:ip,port});let d=false;const fin=ok=>{if(d)return;d=true;s.destroy();r(ok)};
@@ -22,36 +45,86 @@ async function scan(){const nets=new Set(myIps().filter(lan).map(a=>a.split(".")
 /* Bons nacheinander drucken, nie zwei gleichzeitig */
 let LOCK=Promise.resolve();
 function printNet(ip,port,data){const run=LOCK.then(()=>new Promise((ok,bad)=>{let done=false;const fin=e=>{if(done)return;done=true;e?bad(e):ok()};
+  if(!lan(ip))return bad(new Error("Drucker-IP muss im eigenen Netz liegen"));
   const s=net.connect({host:ip,port},()=>s.end(data));
   s.setTimeout(8000,()=>s.destroy(new Error("Drucker antwortet nicht")));
   s.on("error",e=>fin(e));s.on("close",()=>fin())}));LOCK=run.catch(()=>{});return run}
 
-const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".png":"image/png",".json":"application/json"};
-http.createServer((req,res)=>{
+/* ---------- Eine Bestellung: Nummer vergeben, zählen, drucken ---------- */
+function clean(o){const items=(Array.isArray(o.items)?o.items:[]).slice(0,20).map(i=>({n:String(i&&i.n||"").replace(/[\u0000-\u001f]/g,"").slice(0,40).trim(),q:Math.max(1,Math.min(9,parseInt(i&&i.q,10)||1))})).filter(i=>i.n);
+  return {items,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
+async function order(o,src){const c=clean(o);if(!c.items.length)return {ok:false,error:"Keine Getränke"};
+  CFG.num=CFG.num>=999?1:CFG.num+1;const num=CFG.num;
+  const st=stats(),prev=Object.assign({},st);c.items.forEach(i=>st[i.n]=(st[i.n]||0)+i.q);save();
+  let printed=true,error="";
+  try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
+  catch(e){printed=false;error=e.message;log("Druckfehler Nr.",num+":",e.message)}
+  return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items}}
+/* Jede Bestellung auch an die Theken-Geräte melden (Code-Anmeldung), mit Nummer, Name und Hinweis */
+function feed(r,src,id){if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed})}
+function top5(r){const top=Object.entries(r.now).sort((a,b)=>b[1]-a[1]).slice(0,5);return {top,prev:Object.fromEntries(top.map(([n])=>[n,r.prev[n]||0]))}}
+
+/* ---------- Handy-Bestellungen über ntfy.sh ---------- */
+const NTFY=process.env.NTFY_URL||"https://ntfy.sh/",NH=NTFY.startsWith("https")?https:http;
+const seen=new Set();let replies=[],flushT=null,lastMsg=0;
+function ntfyPost(topic,body){return new Promise(ok=>{const req=NH.request(NTFY+encodeURIComponent(topic),{method:"POST",headers:{"Content-Type":"text/plain; charset=utf-8"},timeout:10000},res=>{res.resume();res.on("end",()=>ok(res.statusCode))});
+  req.on("error",e=>{log("Antwort an Handys fehlgeschlagen:",e.message);ok(0)});req.on("timeout",()=>req.destroy(new Error("Zeitüberschreitung")));req.end(body)})}
+function flush(){flushT=null;if(!replies.length)return;const batch=[];let size=10;
+  while(replies.length&&size+JSON.stringify(replies[0]).length<3800){const r=replies.shift();size+=JSON.stringify(r).length+1;batch.push(r)}
+  ntfyPost(CFG.topic+"-r",JSON.stringify({r:batch})).then(code=>{if(code===429){log("ntfy bremst (zu viele Antworten), versuche gleich nochmal");replies=batch.concat(replies)}if(replies.length&&!flushT)flushT=setTimeout(flush,code===429?10000:1500)})}
+function reply(r){replies.push(r);if(!flushT)flushT=setTimeout(flush,1200)}
+async function onMessage(m){if(m.event!=="message")return;lastMsg=Date.now();CFG.lastId=m.id;
+  let o;try{o=JSON.parse(m.message)}catch(e){return}
+  if(!o||!o.id||seen.has(o.id))return;seen.add(o.id);if(seen.size>2000)seen.delete(seen.values().next().value);
+  if(Math.abs(Date.now()-(+o.ts||0))>10*60e3){log("Alte Handy-Bestellung übersprungen");return}
+  const r=await order(o,"handy");if(!r.ok)return reply({id:o.id,ok:false,error:r.error});
+  feed(r,"handy",o.id)}
+let alive=0,LREQ=null,again=null;
+function relisten(ms,why){if(again)return;if(why)log(why);again=setTimeout(()=>{again=null;listen()},ms)}
+function listen(){if(!CFG.topic){log("Kein Thema für Handy-Bestellungen eingestellt (TOPIC). Nur iPad-Bestellungen.");return}
+  if(LREQ)try{LREQ.destroy()}catch(e){}
+  const since=CFG.lastId?"&since="+encodeURIComponent(CFG.lastId):"";let buf="";alive=Date.now();
+  const req=LREQ=NH.get(NTFY+encodeURIComponent(CFG.topic)+"/json?x=1"+since,res=>{
+    if(res.statusCode!==200){res.resume();return relisten(res.statusCode===429?20000:5000,"Handy-Empfang: ntfy antwortet "+res.statusCode)}
+    log("Handy-Bestellungen: verbunden");
+    res.setEncoding("utf8");res.on("data",d=>{alive=Date.now();buf+=d;let i;while((i=buf.indexOf("\n"))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(l)try{const m=JSON.parse(l);lastMsg=Date.now();onMessage(m)}catch(e){}}});
+    res.on("close",()=>relisten(2000,"Handy-Empfang getrennt, verbinde neu …"))});
+  req.on("error",e=>relisten(10000,"Handy-Empfang: kein Internet? ("+e.message+") Neuer Versuch in 10 s"))}
+/* ntfy schickt regelmäßig ein Lebenszeichen; kommt 2 Minuten lang nichts, Verbindung neu aufbauen */
+setInterval(()=>{if(CFG.topic&&Date.now()-alive>120000)relisten(0,"Handy-Empfang hängt, verbinde neu …")},30000);
+
+/* ---------- Webserver für iPad ---------- */
+const TYPES={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8"};
+function body(req){return new Promise(ok=>{let b="";req.on("data",c=>{b+=c;if(b.length>1e6)req.destroy()});req.on("end",()=>{try{ok(JSON.parse(b))}catch(e){ok(null)}})})}
+http.createServer(async(req,res)=>{
   res.setHeader("Access-Control-Allow-Origin","*");
   res.setHeader("Access-Control-Allow-Headers","Content-Type");
   res.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Private-Network","true");
   if(req.method==="OPTIONS"){res.writeHead(204);return res.end()}
   const url=decodeURIComponent(req.url.split("?")[0]);
-  if(req.method==="GET"&&url==="/bridge")return send(res,200,{ok:true,name:"Party-Druckbrücke",version:1});
+  if(req.method==="GET"&&url==="/bridge")return send(res,200,{ok:true,name:"Party-Druckbrücke",version:2,central:true});
+  if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
   if(req.method==="GET"&&url==="/scan"){log("Suche Drucker im Netz …");return scan().then(r=>{log("Gefunden:",r.found.join(", ")||"keine");send(res,200,{ok:true,...r})},e=>send(res,500,{ok:false,error:e.message}))}
-  if(req.method==="POST"&&url==="/print"){
-    let body="";req.on("data",c=>{body+=c;if(body.length>1e6)req.destroy()});
-    req.on("end",async()=>{let j;try{j=JSON.parse(body)}catch(e){return send(res,400,{ok:false,error:"Kein gültiger Auftrag"})}
-      const ip=String(j.ip||"").trim(),port=+j.port||9100,data=Buffer.from(String(j.data||""),"base64");
-      if(!lan(ip))return send(res,400,{ok:false,error:"Drucker-IP muss im eigenen Netz liegen"});
-      try{await printNet(ip,port,data);log("Bon an",ip+":"+port,(j.note||"")+"",data.length,"Bytes");send(res,200,{ok:true})}
-      catch(e){log("Fehler:",e.message);send(res,502,{ok:false,error:e.message})}});return}
+  if(req.method==="POST"&&url==="/order"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});const r=await order(j,"ipad");if(r.ok)feed(r,"ipad");return send(res,200,r)}
+  if(req.method==="POST"&&url==="/config"){const j=await body(req)||{};
+    if(j.printerIp&&lan(String(j.printerIp).trim()))CFG.printerIp=String(j.printerIp).trim();
+    if(j.next>=1&&j.next<=999)CFG.num=(+j.next)-1;
+    if(j.resetStats){CFG.day=dayKey();CFG.stats={}}
+    save();
+    if(j.test){try{await printNet(CFG.printerIp,9100,bon(null,true));log("Testdruck an",CFG.printerIp);return send(res,200,{ok:true})}catch(e){return send(res,502,{ok:false,error:e.message})}}
+    return send(res,200,{ok:true})}
+  if(req.method==="POST"&&url==="/print"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});
+    try{await printNet(String(j.ip||CFG.printerIp).trim(),+j.port||9100,Buffer.from(String(j.data||""),"base64"));send(res,200,{ok:true})}catch(e){send(res,502,{ok:false,error:e.message})}return}
   if(req.method!=="GET")return send(res,404,{ok:false});
-  /* Bestellseite ausliefern */
   const file=url==="/"?"index.html":path.basename(url);
   if(!/^(index\.html|sw\.js)$/.test(file))return send(res,404,{ok:false});
   fs.readFile(path.join(DIR,file),(e,buf)=>{if(e){res.writeHead(404);return res.end("Datei fehlt: "+file)}
     res.writeHead(200,{"Content-Type":TYPES[path.extname(file)]||"application/octet-stream","Cache-Control":"no-cache"});res.end(buf)});
 }).listen(PORT,HOST,()=>{
-  console.log("\nParty-Druckbrücke läuft.");
+  console.log("\nParty-Druckbrücke läuft. Drucker: "+CFG.printerIp);
   console.log("Bestellseite auf diesem Mac:  http://localhost:"+PORT);
   myIps().filter(lan).forEach(a=>console.log("Bestellseite auf dem iPad:    http://"+a+":"+PORT));
-  console.log("Dieses Fenster offen lassen, solange bestellt wird.\n")})
+  console.log(CFG.topic?"Handy-Bestellungen per QR-Code: an (Mac braucht Internet, z. B. WLAN oder Hotspot)":"Handy-Bestellungen: aus");
+  console.log("Dieses Fenster offen lassen, solange bestellt wird.\n");listen()})
  .on("error",e=>{console.log(e.code==="EADDRINUSE"?"Die Party-Druckbrücke läuft schon (Port "+PORT+" belegt).":"Fehler: "+e.message)});

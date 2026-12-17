@@ -75,6 +75,8 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 .line .q{flex:none;width:clamp(48px,7vh,62px);aspect-ratio:1;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;font:400 clamp(26px,4.2vh,36px)/1 var(--D)}
 .line span{flex:1;font:700 clamp(15px,min(2.5vh,1.8vw),22px)/1.1 Fira,sans-serif;overflow-wrap:anywhere}
 .line button{flex:none;width:46px;height:46px;border-radius:6px;background:#3a3a3a;font:700 26px/1 Fira,sans-serif}
+.note{height:52px;border-radius:8px;border:2px solid #333;background:#1d1d1d;color:#fff;font:600 17px Fira,sans-serif;padding:0 14px;margin-top:8px;user-select:text;-webkit-user-select:text}
+.note:focus{outline:none;border-color:#fff}
 #clr{align-self:flex-start;color:#a99fb4;font-size:15px;padding:10px 4px;text-decoration:underline}
 #clr[hidden]{display:none}
 #next{width:100%;height:clamp(84px,14vh,130px);font-size:clamp(30px,min(6vh,4.2vw),56px);padding:0 12px;margin-top:8px;box-shadow:0 6px 0 #8f0718,0 0 40px rgba(227,18,44,.45)}
@@ -84,7 +86,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 </style>
 <section class="screen on" id="s1">
   <div id="main">
-    <header id="top"><h1 id="t1"></h1><p id="t2"></p></header>
+    <header id="top"><h1 id="t1"></h1><p id="t2"></p><div id="hello">Hallo <b id="helloN"></b> · <button id="chName">Name ändern</button></div></header>
     <div id="cols"></div>
   </div>
   <aside id="side"><div class="in">
@@ -92,9 +94,99 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
     <div class="sub" id="tot"></div>
     <div id="lines"></div>
     <button id="clr" hidden>Alles löschen</button>
+    <input id="note" class="note" maxlength="80" placeholder="Hinweis (optional), z. B. ohne Eis">
     <button class="go" id="next" disabled>Abschicken</button>
   </div></aside>
+  <div id="pbar"><span id="ptot"></span><button class="go" id="pnext">Weiter →</button></div>
 </section>
+
+<!-- ============ Anmeldung (über QR-Code) ============ -->
+<style>
+#sl{flex-direction:column;align-items:center;justify-content:center;background:#000;color:#fff;padding:30px 20px;text-align:center;min-height:100%}
+#sl .w{width:min(440px,100%);display:flex;flex-direction:column;gap:14px}
+#sl h1{margin:0;font:400 54px/1 var(--D);text-transform:uppercase}
+#sl p{margin:0;color:#9a93a3}
+#sl input{height:64px;border-radius:10px;border:2px solid #3a3a3a;background:#141414;color:#fff;font:700 24px Fira,sans-serif;padding:0 16px;text-align:center;user-select:text;-webkit-user-select:text}
+#sl input:focus{outline:none;border-color:#fff}
+#sl .go{height:72px;font-size:32px}
+#sl .lk{color:#9a93a3;text-decoration:underline;padding:10px}
+#slErr{color:#ff6b7d!important;font-weight:700;min-height:20px}
+#sl .bx{display:flex;flex-direction:column;gap:14px;margin-top:10px}
+#sl .bx[hidden]{display:none}
+#hello{display:none}
+.online #hello{display:block;width:100%;color:#9a93a3;font:600 16px Fira,sans-serif}
+.online #hello button{color:#fff;text-decoration:underline;padding:4px}
+</style>
+<section class="screen" id="sl"><div class="w">
+  <h1 id="slT"></h1><p id="slS"></p>
+  <div id="nameBox" class="bx">
+    <input id="nm" maxlength="20" autocomplete="given-name" enterkeyhint="go" placeholder="Dein Name">
+    <button class="go" id="slGo">Los geht's</button>
+    <button class="lk" id="slCode">Ich bin an der Theke (Code)</button>
+  </div>
+  <div id="codeBox" class="bx" hidden>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="Code">
+    <button class="go" id="slCodeGo">Als Theke anmelden</button>
+    <button class="lk" id="slName">Doch als Gast bestellen</button>
+  </div>
+  <p id="slErr"></p>
+</div></section>
+
+<!-- ============ Theke: eingehende Bestellungen ============ -->
+<style>
+#sr{flex-direction:column;background:#000;color:#fff;min-height:100%}
+#sr header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:1px solid #262626;position:sticky;top:0;background:#000;z-index:2}
+#sr h2{margin:0;font:400 34px/1 var(--D);text-transform:uppercase;flex:1}
+#srState{font:700 14px Fira,sans-serif;color:#9a93a3}
+#srState.ok{color:#3ddc97}
+#srOut{color:#9a93a3;text-decoration:underline;padding:6px}
+#srList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;padding:16px 18px 40px}
+.ord{background:#161616;border:2px solid #2c2c2c;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.ord.new{border-color:#ffd23d;animation:blink 1s ease-in-out 3}
+@keyframes blink{50%{background:#3a3010}}
+.ord.done{opacity:.4}
+.ord .hd{display:flex;align-items:baseline;gap:12px}
+.ord .no{font:400 46px/1 var(--D);color:var(--red)}
+.ord .who{flex:1;font:700 22px/1.1 Fira,sans-serif}
+.ord .tm{color:#9a93a3;font-size:14px;text-align:right}
+.ord ul{margin:0;padding:0;list-style:none;font:700 19px/1.35 Fira,sans-serif}
+.ord .nt{background:#ffd23d;color:#17131c;border-radius:6px;padding:6px 10px;font:700 16px Fira,sans-serif}
+.ord button{height:48px;border-radius:8px;background:#2a2a2a;font:700 17px Fira,sans-serif}
+.ord.done button{background:#1d1d1d}
+#srEmpty{padding:40px 18px;color:#9a93a3;font-size:18px}
+</style>
+<section class="screen" id="sr">
+  <header><h2>Theke · Bestellungen</h2><span id="srState">verbinde …</span><button id="srOut">Abmelden</button></header>
+  <div id="srList"></div><p id="srEmpty">Noch keine Bestellungen. Neue erscheinen hier sofort, mit Ton.</p>
+</section>
+
+<!-- ============ Handy: Name + Abschicken ============ -->
+<style>
+#sn{flex-direction:column;align-items:center;overflow-y:auto;background:#000;color:#fff;padding:24px 16px 40px}
+#sn .w{width:min(520px,100%);display:flex;flex-direction:column;gap:14px}
+#sn h2{margin:0;font:400 40px/1 var(--D);text-transform:uppercase}
+#sn .sub{color:#9a93a3;margin:-6px 0 4px}
+#lines2{display:flex;flex-direction:column;gap:10px}
+#sn label{font:700 15px Fira,sans-serif;color:#9a93a3;margin-top:6px}
+#nm{height:60px;border-radius:10px;border:2px solid #3a3a3a;background:#141414;color:#fff;font:700 22px Fira,sans-serif;padding:0 16px;user-select:text;-webkit-user-select:text}
+#nm:focus{outline:none;border-color:#fff}
+#send{width:100%;height:76px;font-size:36px;margin-top:6px}
+#snBack{color:#9a93a3;text-decoration:underline;padding:10px;align-self:center}
+#snErr{margin:0;color:#ff6b7d;font-weight:700;min-height:22px;text-align:center}
+#snNote{margin:0;color:#6f6679;font-size:13px;text-align:center}
+</style>
+<section class="screen" id="sn"><div class="w">
+  <h2>Fast geschafft</h2>
+  <p class="sub" id="ptot2"></p>
+  <div id="lines2"></div>
+  <p class="sub" id="asName"></p>
+  <label for="note2">Hinweis (optional)</label>
+  <input id="note2" class="note" maxlength="80" enterkeyhint="send" placeholder="z. B. ohne Eis, mit Strohhalm">
+  <button class="go" id="send">Abschicken</button>
+  <p id="snErr"></p>
+  <button id="snBack">← zurück zur Auswahl</button>
+  <p id="snNote">Deine Bestellung geht direkt an die Theke. Dort bekommst du sie mit deiner Nummer.</p>
+</div></section>
 
 <!-- ============ 2: Party-Animation + Nummer ============ -->
 <style>
@@ -152,6 +244,39 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 #fun{position:relative;margin:2.4vh 0 3vh;padding:0 6vw;text-align:center;font:700 clamp(18px,3vh,30px)/1.3 Fira,sans-serif;color:#fff;opacity:0;animation:fadein .6s 3.6s both}
 #bignum{box-shadow:none;animation:numfly 4.4s cubic-bezier(.3,.1,.2,1) both}
 #bignum span{display:block;margin-top:.8vh;font:700 3vh/1 Fira,sans-serif;color:var(--mute)}
+/* ===== Handy-Ansicht (über QR-Code) ===== */
+#pbar{display:none}
+body.online{overflow:auto}
+.online #s1{display:none;flex-direction:column;height:auto;min-height:100%}
+.online #s1.on{display:flex}
+.online #side{display:none}
+.online #main{padding:16px 12px 120px}
+.online #top{flex-wrap:wrap;gap:4px 10px}
+.online #top h1{font-size:40px}
+.online #top p{display:block;font-size:17px}
+.online #cols{display:block}
+.online .col{gap:0}
+.online .sec{margin-bottom:18px}
+.online .cg{grid-template-rows:none!important;grid-auto-rows:auto}
+.online .tile{height:150px}
+.online .tile.h{height:96px}
+.online .tile.wide .ill svg{transform:none}
+.online #pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:12px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#141414;border-top:1px solid #262626;transform:translateY(110%);transition:transform .3s}
+.online #s1.has #pbar{transform:none}
+.online #ptot{flex:1;color:#fff;font:700 18px Fira,sans-serif}
+.online #pnext{height:62px;font-size:28px;padding:0 24px}
+.online #s3{min-height:100%;height:auto}
+.online #lb{gap:2vw!important;padding:0 2vw!important}
+.online .pd.r1{--w:24vw;--bh:20vh;--ih:15vh}.online .pd.r2,.online .pd.r3{--w:19vw;--ih:11vh}.online .pd.r4,.online .pd.r5{--w:15vw;--ih:8vh}
+.online .pd .l5 b{font-size:11px}.online .pd .l5 em{font-size:20px!important}
+.online #pt{align-self:stretch;text-align:left;padding:14px 40vw 0 16px}
+.online #pt h2{font-size:34px!important}
+.online #pt p{font-size:13px}
+.online #lbh{align-self:flex-start;margin-left:16px!important}
+.online #bignum b{font-size:22vh}
+.online #hot{display:none}
+#again{display:none}
+.online #again{display:block;margin:0 auto 4vh;color:#9a93a3;text-decoration:underline;font:700 16px Fira,sans-serif;padding:10px}
 /* ===== Podium ===== */
 #lb{align-items:stretch!important}
 .pd{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:var(--w);opacity:0;animation:pdIn .6s cubic-bezier(.2,.9,.3,1.2) var(--d) both}
@@ -244,6 +369,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
   <div id="lbh">Top 5 heute</div>
   <div id="lb"></div>
   <p id="fun"></p>
+  <button id="again">Neue Bestellung</button>
   <div id="bignum"><small>Deine Nummer</small><b id="tnum"></b><span>Abholen an der Theke</span></div>
 </section>
 
@@ -362,6 +488,13 @@ let cfg=Object.assign({title:'Louis & Nico',sub:'feiern Geburtstag',shots:['',''
 let hist=store.get('hist',[]).filter(o=>o.num);
 let num=store.get('num',0);
 let unlocked=false;
+/* Handy-Modus: Seite wurde über den QR-Code geöffnet (…?t=<geheimes Thema>) */
+const TOPIC=(new URLSearchParams(location.search).get('t')||'').replace(/[^\w-]/g,'').slice(0,64);
+const ONLINE=!!TOPIC;
+const THEKE_CODE='2580';
+const role=()=>{try{return localStorage.getItem('gb_role')||''}catch(e){return ''}};
+const gname=()=>{try{return localStorage.getItem('gb_name')||''}catch(e){return ''}};
+if(ONLINE)document.body.classList.add('online');
 
 /* =====================  ILLUSTRATIONEN  ===================== */
 let U=0;
@@ -528,18 +661,22 @@ function renderCart(){
   document.querySelectorAll('.tile').forEach(t=>{const c=cart[t.dataset.n]||0;t.classList.toggle('sel',c>0);t.querySelector('.cnt').textContent=c});
   $('#next').disabled=!it.length;
   $('#s1').classList.toggle('has',it.length>0);
+  const tt=sum?(sum===1?'1 Getränk':sum+' Getränke'):'';$('#ptot').textContent=tt;$('#ptot2').textContent=tt;
+  $('#lines2').innerHTML=it.map(({n,q})=>`<div class="line" style="--c:${DR[n]?DR[n].c:'var(--red)'}"><div class="q">${q}</div><span>${esc(n)}</span><button data-m="${esc(n)}" aria-label="eins weniger">−</button><button data-p="${esc(n)}" aria-label="eins mehr">+</button></div>`).join('');
+  if(ONLINE&&!it.length&&$('#sn').classList.contains('on'))show('s1');
 }
 function bumpTile(n){const t=[...document.querySelectorAll('.tile')].find(x=>x.dataset.n===n);if(!t)return;const c=t.querySelector('.cnt');c.classList.remove('bump');void c.offsetWidth;c.classList.add('bump')}
 function add(n,d){if(!cart[n]){cart[n]=0;if(!order.includes(n))order.push(n)}cart[n]=Math.max(0,Math.min(9,cart[n]+d));renderCart();if(cart[n])bumpTile(n)}
 $('#cols').addEventListener('click',e=>{const t=e.target.closest('.tile');if(t)add(t.dataset.n,1)});
 $('#lines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)add(b.dataset.p,1);if(b.dataset.m)add(b.dataset.m,-1)});
 $('#clr').onclick=()=>{cart={};order=[];renderCart()};
+$('#lines2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)add(b.dataset.p,1);if(b.dataset.m)add(b.dataset.m,-1)});
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
 
 /* ---------- Bon ---------- */
 let printing=false;
 function fillBon(o){
-  $('#bon').innerHTML=`<small>Nummer</small><div class="num">${o.num}</div><ul>${o.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.n)}</li>`).join('')}</ul>`;
+  $('#bon').innerHTML=`<small>Nummer</small><div class="num">${o.num}</div><ul>${o.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.n)}</li>`).join('')}</ul>${o.note?`<p style="font:700 16pt Fira,Arial,sans-serif;margin:3mm 0 0">Hinweis: ${esc(o.note)}</p>`:''}`;
 }
 function winPrint(){printing=true;setTimeout(()=>{try{window.print()}catch(e){}setTimeout(()=>printing=false,1500)},80)}
 /* ---------- Druckbrücke (Party-Druckbrücke auf dem Mac, gleiche Technik wie CaSa Hub: ESC/POS an Port 9100) ---------- */
@@ -568,18 +705,95 @@ async function brStatus(){const el=$('#brInfo');el.textContent='Druckbrücke wir
   el.textContent=ok?'Druckbrücke verbunden: Bons gehen direkt an den Drucker '+(cfg.pip||'192.168.0.129')+'.':'Keine Druckbrücke: Bons gehen über das Druckfenster. Für Direktdruck die Seite über die Adresse der Party-Druckbrücke öffnen.'}
 $('#aTest').onclick=async()=>{const el=$('#brInfo');cfg.pip=$('#cIp').value.trim()||'192.168.0.129';
   if(!(await hasBridge())){el.textContent='Keine Druckbrücke erreichbar. Läuft das Fenster auf dem Mac, und ist die Seite über http://…:9181 geöffnet?';return}
-  el.textContent='Testdruck wird gesendet …';try{await bridgePrint(null,true);el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
-$('#next').onclick=()=>{
-  const it=items();if(!it.length)return;
-  num=num>=999?1:num+1;store.set('num',num);
-  const o={ts:Date.now(),num,items:it};
-  hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);
-  fillBon(o);
-  party(o,addStats(it));
-  lastBon=o;if(cfg.print==='on')doPrint(o);
-  clearTimeout(window._rt);window._rt=setTimeout(reset,11000);
+  el.textContent='Testdruck wird gesendet …';try{const r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:true,printerIp:cfg.pip})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Drucker antwortet nicht');el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
+let busy=false;
+$('#next').onclick=async()=>{
+  const it=items();if(!it.length||busy)return;busy=true;$('#next').disabled=true;
+  try{
+    let o,S;
+    if(cfg.print==='on'&&await hasBridge()){
+      try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
+        const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,note:$('#note').value.trim().slice(0,80)}),signal:c.signal});clearTimeout(tm);
+        const j=await r.json();if(!j.ok)throw new Error(j.error||'Fehler');
+        o={ts:Date.now(),num:j.num,items:it,note:j.note};S={prev:j.prev,now:j.now};num=j.num;store.set('num',num);
+        hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);lastBon=o;
+        party(o,S);if(!j.printed){fillBon(o);winPrint()}
+      }catch(e){console.warn(e);BR.ok=null;o=null}
+    }
+    if(!o){num=num>=999?1:num+1;store.set('num',num);o={ts:Date.now(),num,items:it,note:$('#note').value.trim().slice(0,80)};
+      hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);
+      fillBon(o);party(o,addStats(it));lastBon=o;if(cfg.print==='on')doPrint(o)}
+    $('#note').value='';clearTimeout(window._rt);if(!ONLINE)window._rt=setTimeout(reset,11000);
+  }finally{busy=false}
 };
-$('#s3').onclick=()=>{if(Date.now()-partyAt>4500)reset()};
+/* ---------- Handy: Name eingeben und über ntfy.sh an die Druckbrücke schicken ---------- */
+function startOnline(){
+  $('#slT').textContent=cfg.title;$('#slS').textContent=cfg.sub;
+  if(role()==='theke')return startBar();
+  if(!gname()){$('#nm').value='';$('#nameBox').hidden=false;$('#codeBox').hidden=true;show('sl');return}
+  $('#helloN').textContent=gname();show('s1');
+}
+$('#slGo').onclick=()=>{const n=$('#nm').value.trim().slice(0,20);if(!n){$('#slErr').textContent='Bitte gib deinen Namen ein.';return}
+  try{localStorage.setItem('gb_name',n);localStorage.setItem('gb_role','gast')}catch(e){}$('#slErr').textContent='';startOnline()};
+$('#nm').addEventListener('keydown',e=>{if(e.key==='Enter')$('#slGo').click()});
+$('#slCode').onclick=()=>{$('#nameBox').hidden=true;$('#codeBox').hidden=false;$('#slErr').textContent='';$('#code').focus()};
+$('#slName').onclick=()=>{$('#nameBox').hidden=false;$('#codeBox').hidden=true;$('#slErr').textContent=''};
+$('#slCodeGo').onclick=()=>{if($('#code').value.trim()!==THEKE_CODE){$('#slErr').textContent='Falscher Code.';return}
+  try{localStorage.setItem('gb_role','theke')}catch(e){}beep(true);startBar()};
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#slCodeGo').click()});
+$('#chName').onclick=()=>{try{localStorage.removeItem('gb_name');localStorage.removeItem('gb_role')}catch(e){}startOnline()};
+/* ---------- Theke: alle bestätigten Bestellungen live (über ntfy.sh, Thema …-r) ---------- */
+let ORD=[],DONE={},es=null,actx=null;
+try{DONE=JSON.parse(localStorage.getItem('gb_done')||'{}')}catch(e){}
+function beep(unlock){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(unlock)return;const t=actx.currentTime;[880,1320].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t+i*.18);g.gain.exponentialRampToValueAtTime(.3,t+i*.18+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.18+.16);o.connect(g).connect(actx.destination);o.start(t+i*.18);o.stop(t+i*.18+.18)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}
+function renderBar(){const L=ORD.slice().sort((a,b)=>(!!DONE[a.k]-!!DONE[b.k])||b.t-a.t);
+  $('#srEmpty').style.display=L.length?'none':'block';
+  $('#srList').innerHTML=L.map(o=>`<div class="ord${DONE[o.k]?' done':''}${o.fresh?' new':''}"><div class="hd"><span class="no">${esc(o.num)}</span><span class="who">${esc(o.name||(o.src==='ipad'?'iPad':''))}</span><span class="tm">${new Date(o.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}<br>${o.src==='handy'?'Handy':'iPad'}</span></div>
+    <ul>${(o.items||[]).map(i=>`<li>${esc(i.q)}× ${esc(i.n)}</li>`).join('')}</ul>${o.note?`<div class="nt">${esc(o.note)}</div>`:''}
+    <button data-k="${esc(o.k)}">${DONE[o.k]?'Wieder offen':'Fertig ✓'}</button></div>`).join('');
+  ORD.forEach(o=>o.fresh=false)}
+$('#srList').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;if(DONE[k])delete DONE[k];else DONE[k]=1;try{localStorage.setItem('gb_done',JSON.stringify(DONE))}catch(e){}renderBar()});
+$('#srOut').onclick=()=>{try{localStorage.removeItem('gb_role')}catch(e){}if(es)es.close();es=null;startOnline()};
+function startBar(){show('sr');renderBar();if(es)return;
+  const open=()=>{es=new EventSource('https://ntfy.sh/'+TOPIC+'-r/sse?since=8h');
+    es.onopen=()=>{$('#srState').textContent='verbunden';$('#srState').className='ok'};
+    es.onerror=()=>{$('#srState').textContent='keine Verbindung …';$('#srState').className=''};
+    es.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(m.event&&m.event!=='message')return;let d;try{d=JSON.parse(m.message)}catch(e){return}
+      let added=0;(d.r||[]).forEach(x=>{if(!x.ok||x.num==null||!x.items)return;const k=x.num+'_'+(x.t||m.time);if(ORD.some(o=>o.k===k))return;
+        ORD.push({k,num:x.num,name:x.name,note:x.note,items:x.items,src:x.src,t:x.t||m.time*1000,fresh:Date.now()-(x.t||m.time*1000)<60000});if(Date.now()-(x.t||m.time*1000)<60000)added++});
+      ORD=ORD.filter(o=>Date.now()-o.t<12*3600e3);if(added)beep();renderBar()}};
+  open()}
+$('#pnext').onclick=()=>{if(!items().length)return;$('#snErr').textContent='';$('#asName').textContent='Bestellt als '+gname();show('sn');window.scrollTo(0,0)};
+$('#snBack').onclick=()=>{show('s1')};
+$('#note2').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#send').click()}});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('#send').onclick=async()=>{
+  const it=items(),name=gname(),note=$('#note2').value.trim().slice(0,80);
+  if(!it.length)return show('s1');
+  if(!name)return startOnline();
+  const btn=$('#send');btn.disabled=true;btn.textContent='Wird gesendet …';$('#snErr').textContent='';
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8),t0=Math.floor(Date.now()/1000)-5;
+  try{
+    const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify({id,ts:Date.now(),name,note,items:it})});
+    if(!r.ok)throw new Error('send');
+    btn.textContent='Theke bestätigt …';
+    let got=null;const end=Date.now()+30000;
+    while(!got&&Date.now()<end){await sleep(2000);
+      try{const p=await fetch('https://ntfy.sh/'+TOPIC+'-r/json?poll=1&since='+t0,{cache:'no-store'});const txt=await p.text();
+        txt.split('\n').forEach(l=>{if(!l.trim()||got)return;try{const m=JSON.parse(l);if(m.event!=='message')return;const d=JSON.parse(m.message);(d.r||[]).forEach(x=>{if(x.id===id)got=x})}catch(e){}})}catch(e){}}
+    if(!got){$('#snErr').textContent='Die Theke hat nicht geantwortet. Bitte nicht nochmal schicken, sondern kurz an der Theke nachfragen.';return}
+    if(!got.ok){$('#snErr').textContent='Das hat nicht geklappt: '+(got.error||'Fehler');return}
+    const o={ts:Date.now(),num:got.num,items:it,name};
+    const now=Object.fromEntries(got.top||[]);it.forEach(x=>{if(now[x.n]==null)now[x.n]=x.q});
+    party(o,{prev:got.prev||{},now});
+    cart={};order=[];$('#note2').value='';renderCart();
+  }catch(e){$('#snErr').textContent='Keine Verbindung. Hast du Internet? Sonst bitte am iPad bestellen.'}
+  finally{btn.disabled=false;btn.textContent='Abschicken'}
+};
+$('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};
+if(ONLINE)startOnline();
+$('#s3').onclick=()=>{if(!ONLINE&&Date.now()-partyAt>4500)reset()};
 function reset(){clearTimeout(window._rt);cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
 
 /* =====================  PARTY-ANIMATION  ===================== */
@@ -630,6 +844,7 @@ function party(o,S){
   $('#conf').innerHTML=[...Array(60)].map((_,k)=>{const L=k%2===0,ang=(30+((k*37)%40))*Math.PI/180,v=40+((k*53)%40);
     return `<i class="cf2" style="${L?'left:2%':'right:2%'};background:${CC[k%7]};border-radius:${k%3===0?'50%':'2px'};--x:${(L?1:-1)*Math.cos(ang)*v}vw;--y:${-Math.sin(ang)*v*1.3}vh;--r:${(k%2?1:-1)*(360+k*17)}deg;--dl:${(3.4+(k%10)*.03).toFixed(2)}s"></i>`}).join('');
   $('#tnum').textContent=o.num;
+  if(ONLINE){clearTimeout(window._rt);$('#bignum small').textContent='Deine Nummer'}
   ['#pt','#lbh','#fun','#bignum'].forEach(s=>{const el=$(s);el.style.animation='none';void el.offsetWidth;el.style.animation=''});
   show('s3');
 }
@@ -644,10 +859,10 @@ function exitFs(){try{(document.exitFullscreen||document.webkitExitFullscreen||f
 function lockOn(first){if(cfg.fs!=='on'||unlocked)return;$('#start').textContent=first?'Antippen zum Starten':'Antippen zum Weitermachen';$('#lock').classList.add('on')}
 $('#start').onclick=()=>{enterFs();$('#lock').classList.remove('on')};
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,()=>{if(!fsEl()&&!printing)lockOn(false)}));
-window.addEventListener('beforeunload',e=>{if(!unlocked){e.preventDefault();e.returnValue=''}});
-try{history.pushState(null,'',location.href)}catch(e){}
-window.addEventListener('popstate',()=>{if(!unlocked)try{history.pushState(null,'',location.href)}catch(e){}});
-document.addEventListener('contextmenu',e=>{if(!unlocked)e.preventDefault()});
+window.addEventListener('beforeunload',e=>{if(!unlocked&&!ONLINE){e.preventDefault();e.returnValue=''}});
+if(!ONLINE)try{history.pushState(null,'',location.href)}catch(e){}
+window.addEventListener('popstate',()=>{if(!unlocked&&!ONLINE)try{history.pushState(null,'',location.href)}catch(e){}});
+document.addEventListener('contextmenu',e=>{if(!unlocked&&!ONLINE)e.preventDefault()});
 ['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 document.addEventListener('keydown',e=>{
@@ -672,17 +887,20 @@ function openAdm(){
   $('#cT').value=cfg.title;$('#cS').value=cfg.sub;cfg.shots.forEach((s,i)=>$('#sh'+i).value=s);
   $('#cNum').value=num>=999?1:num+1;$('#cPr').value=cfg.print;$('#cIp').value=cfg.pip||'192.168.0.129';brStatus();$('#cFs').value=cfg.fs;$('#cPin').value='';$('#msg').textContent='';
   $('#hist').innerHTML=hist.length?hist.map((o,i)=>`<div><b>${o.num}</b><span>${new Date(o.ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${o.items.map(x=>x.q+'× '+esc(x.n)).join(', ')}</span><button data-r="${i}">Nachdrucken</button></div>`).join(''):'<p style="color:var(--mute)">Noch keine Bestellungen.</p>';
+  hasBridge().then(async ok=>{if(!ok)return;try{const j=await (await fetch('/state',{cache:'no-store'})).json();$('#cNum').value=j.next;const en=Object.entries(j.stats||{}).sort((a,b)=>b[1]-a[1]);
+    $('#stat').innerHTML=(j.handy?'<p style="color:var(--mute)">Handy-Bestellungen per QR-Code: '+(j.handyOnline?'verbunden':'an, wartet auf Internet')+'</p>':'')+(en.length?en.map(([n,q])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ddd6e4"><span>${esc(n)}</span><b>${q}× · ${fmtL(q*vol(n)[0])}</b></div>`).join(''):'<p style="color:var(--mute)">Heute noch nichts verkauft.</p>')}catch(e){}});
   const st=getStats(),en=Object.entries(st.c).sort((a,b)=>b[1]-a[1]);
   $('#stat').innerHTML=en.length?en.map(([n,q])=>`<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ddd6e4"><span>${esc(n)}</span><b>${q}× · ${fmtL(q*vol(n)[0])}</b></div>`).join(''):'<p style="color:var(--mute)">Heute noch nichts verkauft.</p>';
   $('#adm').classList.add('on');
 }
-$('#aStat').onclick=()=>{store.set('stats',{day:dayKey(),c:{}});$('#stat').innerHTML='<p style="color:var(--mute)">Zurückgesetzt.</p>'};
+$('#aStat').onclick=()=>{store.set('stats',{day:dayKey(),c:{}});hasBridge().then(ok=>ok&&fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resetStats:true})}));$('#stat').innerHTML='<p style="color:var(--mute)">Zurückgesetzt.</p>'};
 $('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;doPrint(hist[+b.dataset.r])});
 $('#aSave').onclick=()=>{
   const np=$('#cPin').value.trim(),nn=parseInt($('#cNum').value,10);
   if(np&&!/^\d{4}$/.test(np)){$('#msg').textContent='Die PIN muss aus 4 Ziffern bestehen.';return}
   if(!(nn>=1&&nn<=999)){$('#msg').textContent='Die Nummer muss zwischen 1 und 999 liegen.';return}
   num=nn-1;store.set('num',num);
+  hasBridge().then(ok=>ok&&fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({next:nn,printerIp:$('#cIp').value.trim()||'192.168.0.129'})}));
   cfg={title:$('#cT').value.trim()||'Louis & Nico',sub:$('#cS').value.trim(),shots:[0,1,2].map(i=>$('#sh'+i).value.trim()),print:$('#cPr').value,pip:($('#cIp').value.trim()||'192.168.0.129'),fs:$('#cFs').value,pin:np||cfg.pin};
   store.set('cfg',cfg);renderMenu();reset();unlocked=false;
   $('#adm').classList.remove('on');
@@ -694,7 +912,7 @@ $('#aExit').onclick=()=>{unlocked=true;$('#adm').classList.remove('on');$('#lock
 };
 
 renderMenu();
-lockOn(true);
+if(!ONLINE)lockOn(true);
 /* Offline-Speicher: nach dem ersten Öffnen läuft die Seite auch ohne Internet */
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
