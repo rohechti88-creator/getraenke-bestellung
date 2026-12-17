@@ -98,6 +98,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
     <datalist id="nmL"></datalist>
     <input id="note" class="note" maxlength="80" placeholder="Hinweis (optional), z. B. ohne Eis">
     <button class="go" id="next" disabled>Abschicken</button>
+    <button class="drunk" id="drunk" disabled>Schon getrunken – nur eintragen (kein Bon)</button>
   </div></aside>
   <div id="pbar"><span id="ptot"></span><button class="go" id="pnext">Weiter →</button></div>
 </section>
@@ -193,6 +194,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
   <label for="note2">Hinweis (optional)</label>
   <input id="note2" class="note" maxlength="80" enterkeyhint="send" placeholder="z. B. ohne Eis, mit Strohhalm">
   <button class="go" id="send">Abschicken</button>
+  <button class="drunk" id="drunk2">Schon getrunken – nur eintragen (kein Bon)</button>
   <p id="snErr"></p>
   <button id="snBack">← zurück zur Auswahl</button>
   <p id="snNote">Deine Bestellung geht direkt an die Theke. Dort bekommst du sie mit deiner Nummer.</p>
@@ -428,6 +430,8 @@ body.online{overflow:auto}
 .ls{display:flex;gap:14px;align-items:center;background:#161616;border:2px solid #2a2a2a;border-radius:8px;padding:14px;font:600 19px/1.3 Fira,sans-serif;color:#fff}
 .ls b{flex:none;width:44px;height:44px;border-radius:50%;background:#ffd23d;color:#000;display:flex;align-items:center;justify-content:center;font:400 26px Anton,sans-serif}
 #lnGo{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.drunk{width:100%;margin-top:10px;background:none;border:2px solid #3a3a3a;border-radius:8px;color:#c9c2d1;font:700 16px/1.2 Fira,sans-serif;padding:12px 10px}
+.drunk:disabled{opacity:.3}
 </style>
 <section class="screen" id="s3">
   <div id="rays"></div>
@@ -750,7 +754,7 @@ function renderCart(){
   $('#tot').textContent=sum?(sum===1?'1 Getränk':sum+' Getränke'):'';
   $('#clr').hidden=!sum;
   document.querySelectorAll('.tile').forEach(t=>{const c=cart[t.dataset.n]||0;t.classList.toggle('sel',c>0);t.querySelector('.cnt').textContent=c});
-  $('#next').disabled=!it.length;
+  $('#next').disabled=!it.length;$('#drunk').disabled=!it.length;
   $('#s1').classList.toggle('has',it.length>0);
   const tt=sum?(sum===1?'1 Getränk':sum+' Getränke'):'';$('#ptot').textContent=tt;$('#ptot2').textContent=tt;
   $('#lines2').innerHTML=it.map(({n,q})=>`<div class="line" style="--c:${DR[n]?DR[n].c:'var(--red)'}"><div class="q">${q}</div><span>${esc(n)}</span><button data-m="${esc(n)}" aria-label="eins weniger">−</button><button data-p="${esc(n)}" aria-label="eins mehr">+</button></div>`).join('');
@@ -800,7 +804,8 @@ $('#aTest').onclick=async()=>{const el=$('#brInfo');cfg.pip=$('#cIp').value.trim
   el.textContent='Testdruck wird gesendet …';try{const r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:true,printerIp:cfg.pip})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Drucker antwortet nicht');el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
 let whoDone=null;
 /* Fragt pro alkoholischem Glas den Namen ab. Ergebnis: {items (mit who), anon} oder null (zurück) */
-function askWho(it,self){
+function askWho(it,self,nobon){
+  $('#who h2').textContent=nobon?'Wer hat was getrunken?':'Wer trinkt was?';$('#whoGo').textContent=nobon?'Eintragen':'Abschicken';
   const rows=[];it.forEach(i=>{if(grams(i.n)>0)for(let k=0;k<i.q;k++)rows.push({n:i.n,k,q:i.q})});
   const done=(who,anon)=>({items:it.map(i=>{const w=(who||[]).filter(r=>r.n===i.n).map(r=>r.v);return w.length?{n:i.n,q:i.q,who:w}:{n:i.n,q:i.q}}),anon:!!anon});
   if(!rows.length)return Promise.resolve(done([],false));
@@ -824,27 +829,29 @@ async function loadNames(){let names=[];try{if(await hasBridge())names=(await (a
   if(!names.length){const st=store.get('people',null);if(st&&st.day===dayKey())names=Object.values(st.p).map(p=>p.name)}
   $('#nmL').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('')}
 if(!ONLINE)setTimeout(loadNames,800);
-$('#next').onclick=async()=>{
+async function ipadSend(nobon){
   if(!items().length||busy)return;busy=true;
-  const W=await askWho(items(),'');if(!W){busy=false;return}
+  const W=await askWho(items(),'',nobon);if(!W){busy=false;return}
   const it=W.items,nm=whoNames(it).join(', ').slice(0,20);$('#next').disabled=true;
   try{
     let o,S;
     if(cfg.print==='on'&&await hasBridge()){
       try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
-        const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,anon:W.anon,note:$('#note').value.trim().slice(0,80)}),signal:c.signal});clearTimeout(tm);
+        const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,anon:W.anon,nobon,note:$('#note').value.trim().slice(0,80)}),signal:c.signal});clearTimeout(tm);
         const j=await r.json();if(!j.ok)throw new Error(j.error||'Fehler');
-        o={ts:Date.now(),num:j.num,items:it,note:j.note};S={prev:j.prev,now:j.now};num=j.num;store.set('num',num);
-        hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);lastBon=o;
+        o={ts:Date.now(),num:j.num,items:it,note:j.note};S={prev:j.prev,now:j.now};
+        if(!nobon){num=j.num;store.set('num',num);hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);lastBon=o}
         party(o,S,j.sauf);if(!j.printed){fillBon(o);winPrint()}
       }catch(e){console.warn(e);BR.ok=null;o=null}
     }
+    if(!o&&nobon){o={ts:Date.now(),num:null,items:it};party(o,addStats(it),addPeople(it,'',W.anon))}
     if(!o){num=num>=999?1:num+1;store.set('num',num);o={ts:Date.now(),num,items:it,note:$('#note').value.trim().slice(0,80)};
       hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);
       fillBon(o);party(o,addStats(it),addPeople(it,'',W.anon));lastBon=o;if(cfg.print==='on')doPrint(o)}
     $('#note').value='';loadNames();clearTimeout(window._rt);if(!ONLINE)window._rt=setTimeout(reset,18000);
   }finally{busy=false}
-};
+}
+$('#next').onclick=()=>ipadSend(false);$('#drunk').onclick=()=>ipadSend(true);
 /* ---------- Handy: Name eingeben und über ntfy.sh an die Druckbrücke schicken ---------- */
 function startOnline(){
   $('#slT').textContent=cfg.title;$('#slS').textContent=cfg.sub;
@@ -895,23 +902,23 @@ $('#pnext').onclick=()=>{if(!items().length)return;$('#snErr').textContent='';$(
 $('#snBack').onclick=()=>{show('s1')};
 $('#note2').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#send').click()}});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-$('#send').onclick=async()=>{
+async function phoneSend(nobon){
   const it=items(),name=gname(),note=$('#note2').value.trim().slice(0,80);
   if(!it.length)return show('s1');
   if(!name)return startOnline();
   if($('#send').disabled)return;$('#send').disabled=true;loadNames();
-  const W=await askWho(it,name);$('#send').disabled=false;if(!W)return;
+  const W=await askWho(it,name,nobon);$('#send').disabled=false;if(!W)return;
   const it2=W.items,anon=W.anon;
   const btn=$('#send');btn.disabled=true;btn.textContent='Wird gesendet …';$('#snErr').textContent='';
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8),t0=Math.floor(Date.now()/1000)-5;
   try{
     if(await hasBridge()){
       const c=new AbortController(),tm=setTimeout(()=>c.abort(),15000);
-      const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it2,anon,name,note,src:'handy'}),signal:c.signal});clearTimeout(tm);
+      const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it2,anon,nobon,name,note,src:'handy'}),signal:c.signal});clearTimeout(tm);
       const j=await r.json();if(!j.ok){$('#snErr').textContent='Das hat nicht geklappt: '+(j.error||'Fehler');return}
       party({ts:Date.now(),num:j.num,items:it,name},{prev:j.prev,now:j.now},j.sauf);cart={};order=[];$('#note2').value='';renderCart();return}
     if(TOPIC==='lokal')throw new Error('kein WLAN');
-    const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify({id,ts:Date.now(),name,note,items:it2,anon})});
+    const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify({id,ts:Date.now(),name,note,items:it2,anon,nobon})});
     if(!r.ok)throw new Error('send');
     btn.textContent='Theke bestätigt …';
     let got=null;const end=Date.now()+30000;
@@ -926,7 +933,8 @@ $('#send').onclick=async()=>{
     cart={};order=[];$('#note2').value='';renderCart();
   }catch(e){$('#snErr').textContent=TOPIC==='lokal'?'Keine Verbindung zur Theke. Bist du im Party-WLAN? Sonst bitte am iPad bestellen.':'Keine Verbindung. Hast du Internet? Sonst bitte am iPad bestellen.'}
   finally{btn.disabled=false;btn.textContent='Abschicken'}
-};
+}
+$('#send').onclick=()=>phoneSend(false);$('#drunk2').onclick=()=>phoneSend(true);
 $('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};
 /* Alter QR-Code (GitHub-Seite): im Party-WLAN gibt es kein Internet, also zur Bestellseite auf dem Mac schicken */
 if(ONLINE&&TOPIC!=='lokal'&&/github\.io$/.test(location.hostname)){$('#lnT').textContent=cfg.title;show('land')}
@@ -1006,7 +1014,8 @@ function party(o,S,SF){
   $('#conf').innerHTML=[...Array(60)].map((_,k)=>{const L=k%2===0,ang=(30+((k*37)%40))*Math.PI/180,v=40+((k*53)%40);
     return `<i class="cf2" style="${L?'left:2%':'right:2%'};background:${CC[k%7]};border-radius:${k%3===0?'50%':'2px'};--x:${(L?1:-1)*Math.cos(ang)*v}vw;--y:${-Math.sin(ang)*v*1.3}vh;--r:${(k%2?1:-1)*(360+k*17)}deg;--dl:${(3.4+(k%10)*.03).toFixed(2)}s"></i>`}).join('');
   $('#tnum').textContent=o.num;
-  if(ONLINE){clearTimeout(window._rt);$('#bignum small').textContent='Deine Nummer'}
+  {const nb=o.num==null;$('#bignum small').textContent=nb?'Eingetragen':'Deine Nummer';$('#tnum').textContent=nb?'✓':o.num;$('#bignum span').textContent=nb?'Kein Bon gedruckt':'Abholen an der Theke'}
+  if(ONLINE)clearTimeout(window._rt);
   ['#pt','#lbh','#fun','#bignum'].forEach(s=>{const el=$(s);el.style.animation='none';void el.offsetWidth;el.style.animation=''});
   show('s3');
 }

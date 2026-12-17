@@ -63,21 +63,22 @@ function printNet(ip,port,data){const run=LOCK.then(()=>new Promise((ok,bad)=>{l
 const cs=(v,n)=>String(v||"").replace(/[\u0000-\u001f]/g,"").slice(0,n).trim();
 function clean(o){const items=(Array.isArray(o.items)?o.items:[]).slice(0,20).map(i=>{const x={n:cs(i&&i.n,40),q:Math.max(1,Math.min(9,parseInt(i&&i.q,10)||1))};
     const w=Array.isArray(i&&i.who)?i.who.slice(0,x.q).map(v=>cs(v,20)).filter(Boolean):[];if(w.length)x.who=w;return x}).filter(i=>i.n);
-  return {items,anon:!!o.anon,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
+  return {items,anon:!!o.anon,nobon:!!o.nobon,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
 async function order(o,src){const c=clean(o);if(!c.items.length)return {ok:false,error:"Keine Getränke"};
-  CFG.num=CFG.num>=999?1:CFG.num+1;const num=CFG.num;
+  let num=null;if(!c.nobon){CFG.num=CFG.num>=999?1:CFG.num+1;num=CFG.num}
   const st=stats(),prev=Object.assign({},st);c.items.forEach(i=>st[i.n]=(st[i.n]||0)+i.q);
   const m=attrib(c.items,c.name,c.anon),t=Date.now();Object.entries(m).forEach(([k,v])=>{const p=CFG.people[k]||(CFG.people[k]={name:v.name,d:[]});p.last=t;if(v.g>0)p.d.push([t,Math.round(v.g*10)/10])});
   save();
   let printed=true,error="";
-  try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
+  if(c.nobon)log("Nachgetragen (kein Bon):",c.items.map(i=>i.q+"x "+i.n+(i.who?" ("+i.who.join(", ")+")":"")).join(", "));
+  else try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
   catch(e){printed=false;error=e.message;log("Druckfehler Nr.",num+":",e.message)}
   return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items,sauf:sauf(Object.values(m).map(v=>v.name))}}
 /* Liste der Bestellungen für Theken-Geräte im eigenen WLAN (ohne Internet) */
 let FEED=[],SEQ=0;
 function feedLocal(r,src){FEED.push({seq:++SEQ,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now()});if(FEED.length>300)FEED.shift()}
 /* Jede Bestellung auch an die Theken-Geräte melden (Code-Anmeldung), mit Nummer, Name und Hinweis */
-function feed(r,src,id){feedLocal(r,src);if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed,sauf:r.sauf})}
+function feed(r,src,id){if(r.num!=null)feedLocal(r,src);if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed,sauf:r.sauf})}
 function top5(r){const top=Object.entries(r.now).sort((a,b)=>b[1]-a[1]).slice(0,5);return {top,prev:Object.fromEntries(top.map(([n])=>[n,r.prev[n]||0]))}}
 
 /* ---------- Handy-Bestellungen über ntfy.sh ---------- */
