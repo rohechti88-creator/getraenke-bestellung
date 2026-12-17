@@ -95,6 +95,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
     <div class="sub" id="tot"></div>
     <div id="lines"></div>
     <button id="clr" hidden>Alles löschen</button>
+    <input id="nmI" class="note" maxlength="20" placeholder="Dein Name (Pflicht)" list="nmL" autocomplete="off" autocapitalize="words"><datalist id="nmL"></datalist>
     <input id="note" class="note" maxlength="80" placeholder="Hinweis (optional), z. B. ohne Eis">
     <button class="go" id="next" disabled>Abschicken</button>
   </div></aside>
@@ -371,6 +372,32 @@ body.online{overflow:auto}
 @keyframes cf{0%{opacity:0;transform:translate(0,0) rotate(0)}1%{opacity:1;transform:translate(0,0) rotate(0)}45%{opacity:1;transform:translate(calc(var(--x)*.75),var(--y)) rotate(calc(var(--r)*.5))}100%{opacity:0;transform:translate(var(--x),calc(var(--y) + 460px)) rotate(var(--r))}}
 .splash{transform-box:fill-box;transform-origin:50% 100%;opacity:0;animation:spl .5s ease-out infinite}
 @keyframes spl{0%{opacity:0;transform:translate(0,0) scale(.4)}30%{opacity:1}100%{opacity:0;transform:translate(var(--x),-34px) scale(1)}}
+#sauf{position:absolute;left:0;right:0;top:19vh;bottom:3vh;z-index:3;display:flex;flex-direction:column;align-items:center;padding:0 6vw;opacity:0;pointer-events:none;transition:opacity .6s}
+#s3.ph2 #sauf{opacity:1}
+#s3.ph2 #lb,#s3.ph2 #lbh,#s3.ph2 #fun{transition:opacity .5s;opacity:0!important}
+#sauf h3{margin:0 0 2.4vh;font:400 clamp(30px,6vh,64px)/1 var(--D,Anton),sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#ffd23d;text-shadow:0 0 30px rgba(255,210,61,.5)}
+#sfl{width:min(900px,100%);display:flex;flex-direction:column;gap:1.4vh}
+.sr5{display:grid;grid-template-columns:clamp(44px,7vh,76px) 1fr auto;align-items:center;gap:2vw;background:#161616;border:2px solid #2a2a2a;border-radius:8px;padding:1.2vh 2vw;transform:translateX(-30px);opacity:0}
+#s3.ph2 .sr5{animation:srin .5s cubic-bezier(.2,.8,.3,1.2) both}
+@keyframes srin{to{transform:none;opacity:1}}
+.sr5 .rk{font:400 clamp(28px,5.4vh,58px)/1 Anton,sans-serif;color:#8f8899;text-align:center}
+.sr5.k1 .rk{color:#ffd23d}.sr5.k2 .rk{color:#d9dde6}.sr5.k3 .rk{color:#e09a5b}
+.sr5 .nm{font:800 clamp(20px,3.4vh,36px)/1.1 Fira,sans-serif;color:#fff;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr5 .lv{display:block;font:600 clamp(12px,1.8vh,18px)/1.2 Fira,sans-serif;color:#9a93a3;margin-top:.4vh}
+.sr5 .bar{grid-column:2/4;height:clamp(8px,1.3vh,14px);border-radius:4px;background:#262626;overflow:hidden}
+.sr5 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9a2e,#ff3d6e);border-radius:4px;transition:width 1.2s cubic-bezier(.2,.8,.3,1) .3s}
+#s3.ph2 .sr5 .bar i{width:var(--w)}
+.sr5 .pm{font:400 clamp(26px,5vh,54px)/1 Anton,sans-serif;color:#fff;white-space:nowrap}
+.sr5.me{border-color:#ffd23d;background:#2a2210;box-shadow:0 0 30px rgba(255,210,61,.35)}
+#sfme{margin:2vh 0 0;font:700 clamp(16px,2.6vh,26px)/1.3 Fira,sans-serif;color:#fff;text-align:center}
+#sfme:empty{display:none}
+#sauf small{margin-top:auto;color:#77707f;font:600 clamp(11px,1.6vh,15px)/1.3 Fira,sans-serif;text-align:center}
+.online #sauf{top:calc(24px + 15vh);bottom:9vh;padding:0 14px}
+.online #sauf h3{font-size:clamp(30px,5vh,48px)}
+.online .sr5{padding:10px 12px}
+#nmI.bad{border-color:#e3122c;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.online #nmI{display:none}
 </style>
 <section class="screen" id="s3">
   <div id="rays"></div>
@@ -379,6 +406,7 @@ body.online{overflow:auto}
   <div id="lbh">Top 5 heute</div>
   <div id="lb"></div>
   <p id="fun"></p>
+  <div id="sauf"><h3>Säuferliste</h3><div id="sfl"></div><p id="sfme"></p><small>Schätzung: 75 kg, Widmark-Formel, −0,15 ‰ pro Stunde · ab 0,5 ‰ nicht mehr Auto fahren</small></div>
   <button id="again">Neue Bestellung</button>
   <div id="bignum"><small>Deine Nummer</small><b id="tnum"></b><span>Abholen an der Theke</span></div>
 </section>
@@ -698,7 +726,7 @@ function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.to
 /* ---------- Bon ---------- */
 let printing=false;
 function fillBon(o){
-  $('#bon').innerHTML=`<small>Nummer</small><div class="num">${o.num}</div><ul>${o.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.n)}</li>`).join('')}</ul>${o.note?`<p style="font:700 16pt Fira,Arial,sans-serif;margin:3mm 0 0">Hinweis: ${esc(o.note)}</p>`:''}`;
+  $('#bon').innerHTML=`<small>Nummer</small><div class="num">${o.num}</div>${o.name?`<p style="font:800 22pt Fira,Arial,sans-serif;margin:0 0 2mm;text-align:center">${esc(o.name)}</p>`:''}<ul>${o.items.map(i=>`<li><b>${i.q}×</b> ${esc(i.n)}</li>`).join('')}</ul>${o.note?`<p style="font:700 16pt Fira,Arial,sans-serif;margin:3mm 0 0">Hinweis: ${esc(o.note)}</p>`:''}`;
 }
 function winPrint(){printing=true;setTimeout(()=>{try{window.print()}catch(e){}setTimeout(()=>printing=false,1500)},80)}
 /* ---------- Druckbrücke (Party-Druckbrücke auf dem Mac, gleiche Technik wie CaSa Hub: ESC/POS an Port 9100) ---------- */
@@ -729,23 +757,29 @@ $('#aTest').onclick=async()=>{const el=$('#brInfo');cfg.pip=$('#cIp').value.trim
   if(!(await hasBridge())){el.textContent='Keine Druckbrücke erreichbar. Läuft das Fenster auf dem Mac, und ist die Seite über http://…:9181 geöffnet?';return}
   el.textContent='Testdruck wird gesendet …';try{const r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:true,printerIp:cfg.pip})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Drucker antwortet nicht');el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
 let busy=false;
+async function loadNames(){let names=[];try{if(await hasBridge())names=(await (await fetch('/state',{cache:'no-store'})).json()).names||[]}catch(e){}
+  if(!names.length){const st=store.get('people',null);if(st&&st.day===dayKey())names=Object.values(st.p).map(p=>p.name)}
+  $('#nmL').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('')}
+if(!ONLINE)setTimeout(loadNames,800);
 $('#next').onclick=async()=>{
-  const it=items();if(!it.length||busy)return;busy=true;$('#next').disabled=true;
+  const it=items();if(!it.length||busy)return;
+  const nm=$('#nmI').value.trim().slice(0,20);if(!nm){const el=$('#nmI');el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');el.focus();return}
+  busy=true;$('#next').disabled=true;
   try{
     let o,S;
     if(cfg.print==='on'&&await hasBridge()){
       try{const c=new AbortController(),tm=setTimeout(()=>c.abort(),12000);
-        const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,note:$('#note').value.trim().slice(0,80)}),signal:c.signal});clearTimeout(tm);
+        const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,name:nm,note:$('#note').value.trim().slice(0,80)}),signal:c.signal});clearTimeout(tm);
         const j=await r.json();if(!j.ok)throw new Error(j.error||'Fehler');
-        o={ts:Date.now(),num:j.num,items:it,note:j.note};S={prev:j.prev,now:j.now};num=j.num;store.set('num',num);
+        o={ts:Date.now(),num:j.num,items:it,note:j.note,name:nm};S={prev:j.prev,now:j.now};num=j.num;store.set('num',num);
         hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);lastBon=o;
-        party(o,S);if(!j.printed){fillBon(o);winPrint()}
+        party(o,S,j.sauf);if(!j.printed){fillBon(o);winPrint()}
       }catch(e){console.warn(e);BR.ok=null;o=null}
     }
-    if(!o){num=num>=999?1:num+1;store.set('num',num);o={ts:Date.now(),num,items:it,note:$('#note').value.trim().slice(0,80)};
+    if(!o){num=num>=999?1:num+1;store.set('num',num);o={ts:Date.now(),num,items:it,name:nm,note:$('#note').value.trim().slice(0,80)};
       hist.unshift(o);hist=hist.slice(0,40);store.set('hist',hist);
-      fillBon(o);party(o,addStats(it));lastBon=o;if(cfg.print==='on')doPrint(o)}
-    $('#note').value='';clearTimeout(window._rt);if(!ONLINE)window._rt=setTimeout(reset,11000);
+      fillBon(o);party(o,addStats(it),addPeople(nm,it));lastBon=o;if(cfg.print==='on')doPrint(o)}
+    $('#note').value='';$('#nmI').value='';loadNames();clearTimeout(window._rt);if(!ONLINE)window._rt=setTimeout(reset,18000);
   }finally{busy=false}
 };
 /* ---------- Handy: Name eingeben und über ntfy.sh an die Druckbrücke schicken ---------- */
@@ -809,7 +843,7 @@ $('#send').onclick=async()=>{
       const c=new AbortController(),tm=setTimeout(()=>c.abort(),15000);
       const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,name,note,src:'handy'}),signal:c.signal});clearTimeout(tm);
       const j=await r.json();if(!j.ok){$('#snErr').textContent='Das hat nicht geklappt: '+(j.error||'Fehler');return}
-      party({ts:Date.now(),num:j.num,items:it,name},{prev:j.prev,now:j.now});cart={};order=[];$('#note2').value='';renderCart();return}
+      party({ts:Date.now(),num:j.num,items:it,name},{prev:j.prev,now:j.now},j.sauf);cart={};order=[];$('#note2').value='';renderCart();return}
     if(TOPIC==='lokal')throw new Error('kein WLAN');
     const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify({id,ts:Date.now(),name,note,items:it})});
     if(!r.ok)throw new Error('send');
@@ -822,7 +856,7 @@ $('#send').onclick=async()=>{
     if(!got.ok){$('#snErr').textContent='Das hat nicht geklappt: '+(got.error||'Fehler');return}
     const o={ts:Date.now(),num:got.num,items:it,name};
     const now=Object.fromEntries(got.top||[]);it.forEach(x=>{if(now[x.n]==null)now[x.n]=x.q});
-    party(o,{prev:got.prev||{},now});
+    party(o,{prev:got.prev||{},now},got.sauf);
     cart={};order=[];$('#note2').value='';renderCart();
   }catch(e){$('#snErr').textContent=TOPIC==='lokal'?'Keine Verbindung zur Theke. Bist du im Party-WLAN? Sonst bitte am iPad bestellen.':'Keine Verbindung. Hast du Internet? Sonst bitte am iPad bestellen.'}
   finally{btn.disabled=false;btn.textContent='Abschicken'}
@@ -830,7 +864,7 @@ $('#send').onclick=async()=>{
 $('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};
 if(ONLINE)startOnline();
 $('#s3').onclick=()=>{if(!ONLINE&&Date.now()-partyAt>4500)reset()};
-function reset(){clearTimeout(window._rt);cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
+function reset(){clearTimeout(window._rt);clearTimeout(window._ph);$('#s3').classList.remove('ph2');cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
 
 /* =====================  PARTY-ANIMATION  ===================== */
 let partyAt=0;
@@ -853,11 +887,31 @@ function dayKey(){const d=new Date(Date.now()-6*3600e3);return d.getFullYear()+'
 function getStats(){let st=store.get('stats',null);if(!st||st.day!==dayKey())st={day:dayKey(),c:{}};return st}
 function addStats(list){const st=getStats(),prev=Object.assign({},st.c);list.forEach(x=>st.c[x.n]=(st.c[x.n]||0)+x.q);store.set('stats',st);return {prev,now:st.c}}
 
+/* ---------- Promille: Gramm Alkohol pro Getränk (Standardwerte), Widmark mit 75 kg und r = 0,6 ---------- */
+const GR={'Pils vom Fass 0,25 l':9.6,'Pils vom Fass 0,5 l':19.2,'Radler':6.6,'Aperol Spritz':13.2,'Weißwein trocken':19.2,'Weißwein süß & fruchtig':16,'Weißweinschorle':12,'Rotwein Merlot trocken':20.8,'Shot':5.6};
+const grams=n=>GR[n]!=null?GR[n]:({long:10.5,shot:5.6}[vol(n)[1]]||0);
+function pmCalc(d,now){let pm=0,last=null;d.forEach(([t,g])=>{if(last!=null)pm=Math.max(0,pm-.15*(t-last)/3600e3);pm+=g/45;last=t});if(last!=null)pm=Math.max(0,pm-.15*(now-last)/3600e3);return Math.round(pm*100)/100}
+const nkey=n=>n.toLowerCase().replace(/\s+/g,' ').trim();
+function saufOf(P,name){const now=Date.now(),all=Object.values(P).map(p=>[p.name,pmCalc(p.d,now)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  const p=name&&P[nkey(name)],me=p?{name:p.name,pm:pmCalc(p.d,now),before:pmCalc(p.d.filter(x=>x[0]<p.last),p.last),rank:all.findIndex(e=>e[0]===p.name)+1}:null;return {top:all.slice(0,5),me}}
+function addPeople(name,it){let st=store.get('people',null);if(!st||st.day!==dayKey())st={day:dayKey(),p:{}};
+  if(name){const k=nkey(name),t=Date.now(),g=it.reduce((a,x)=>a+grams(x.n)*x.q,0);const p=st.p[k]||(st.p[k]={name,d:[]});p.last=t;if(g>0)p.d.push([t,g]);store.set('people',st)}
+  return saufOf(st.p,name)}
+const fmtPm=x=>x.toFixed(2).replace('.',',')+' ‰';
+const LEVEL=x=>x<.3?'Aufwärmphase':x<.8?'Angeheitert':x<1.5?'Gut dabei':x<2.5?'Taxi-Kandidat':'Wasser, bitte!';
+function renderSauf(SF,name){
+  if(!SF||!SF.top||!SF.top.length){$('#sauf').hidden=true;return false}
+  $('#sauf').hidden=false;const max=Math.max(...SF.top.map(e=>e[1]),.01),me=name&&nkey(name);
+  $('#sfl').innerHTML=SF.top.map(([n,pm],i)=>`<div class="sr5 k${i+1}${me&&nkey(n)===me?' me':''}" style="animation-delay:${(.15+i*.12).toFixed(2)}s"><div class="rk">${i+1}</div><div class="nm">${esc(n)}<span class="lv">${LEVEL(pm)}</span></div><div class="pm">${fmtPm(pm)}</div><div class="bar"><i style="--w:${Math.max(4,Math.round(pm/max*100))}%"></i></div></div>`).join('');
+  const m=SF.me;$('#sfme').textContent=!m?'':m.rank>5?`${m.name}: ${fmtPm(m.pm)} – Platz ${m.rank}`:m.rank>0&&m.pm>m.before&&m.before>0?`${m.name}: von ${fmtPm(m.before)} auf ${fmtPm(m.pm)}`:'';
+  return true}
+
 /* =====================  SCHLUSS: TOP 5 ALS GLÄSER  ===================== */
 function lum(h){const n=parseInt(h.slice(1),16),r=(n>>16)/255,g=(n>>8&255)/255,b=(n&255)/255;return .2126*r+.7152*g+.0722*b}
 function barColor(d){if(d.lq)return d.lq;return lum(d.c)>.18?d.c:'#9a93a3'}
-function party(o,S){
-  partyAt=Date.now();
+function party(o,S,SF){
+  partyAt=Date.now();$('#s3').classList.remove('ph2');clearTimeout(window._ph);
+  if(renderSauf(SF,o.name))window._ph=setTimeout(()=>$('#s3').classList.add('ph2'),6500);
   const ordered={};o.items.forEach(x=>ordered[x.n]=x.q);
   const top=Object.entries(S.now).filter(([n,q])=>q>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const max=Math.max(...top.map(e=>e[1]),1);

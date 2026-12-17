@@ -12,13 +12,20 @@ function send(res,code,obj){res.writeHead(code,{"Content-Type":"application/json
 function myIps(){return Object.values(os.networkInterfaces()).flat().filter(i=>i&&i.family==="IPv4"&&!i.internal).map(i=>i.address)}
 
 /* ---------- Einstellungen, Nummern, Tagesstatistik (Tag läuft von 6 bis 6 Uhr) ---------- */
-let CFG={printerIp:"192.168.0.129",topic:"",num:0,day:"",stats:{},lastId:""};
+let CFG={printerIp:"192.168.0.129",topic:"",num:0,day:"",stats:{},people:{},lastId:""};
 try{Object.assign(CFG,JSON.parse(fs.readFileSync(CFG_FILE,"utf8")))}catch(e){}
 if(process.env.TOPIC)CFG.topic=process.env.TOPIC.trim();
 if(process.env.PRINTER)CFG.printerIp=process.env.PRINTER.trim();
 const save=()=>{try{fs.writeFileSync(CFG_FILE,JSON.stringify(CFG,null,1))}catch(e){log("Konnte Einstellungen nicht speichern:",e.message)}};
 function dayKey(){const d=new Date(Date.now()-6*3600e3);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function stats(){if(CFG.day!==dayKey()){CFG.day=dayKey();CFG.stats={}}return CFG.stats}
+function stats(){if(CFG.day!==dayKey()){CFG.day=dayKey();CFG.stats={};CFG.people={}}if(!CFG.people)CFG.people={};return CFG.stats}
+/* Promille-Schätzung pro Name: Gramm Alkohol (Standardwerte), Widmark mit 75 kg und r = 0,6, Abbau 0,15 ‰ pro Stunde */
+const GR={"Pils vom Fass 0,25 l":9.6,"Pils vom Fass 0,5 l":19.2,"Radler":6.6,"Aperol Spritz":13.2,"Weißwein trocken":19.2,"Weißwein süß & fruchtig":16,"Weißweinschorle":12,"Rotwein Merlot trocken":20.8,"Shot":5.6};
+const grams=n=>GR[n]!=null?GR[n]:(/vodka|wodka|bacardi|rum|gin|whisk/i.test(n)?10.5:0);
+function pmCalc(d,now){let pm=0,last=null;d.forEach(([t,g])=>{if(last!=null)pm=Math.max(0,pm-.15*(t-last)/3600e3);pm+=g/45;last=t});if(last!=null)pm=Math.max(0,pm-.15*(now-last)/3600e3);return Math.round(pm*100)/100}
+const nkey=n=>n.toLowerCase().replace(/\s+/g," ").trim();
+function sauf(name){const P=CFG.people,now=Date.now(),all=Object.values(P).map(p=>[p.name,pmCalc(p.d,now)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  const p=name&&P[nkey(name)],me=p?{name:p.name,pm:pmCalc(p.d,now),before:pmCalc(p.d.filter(x=>x[0]<p.last),p.last),rank:all.findIndex(e=>e[0]===p.name)+1}:null;return {top:all.slice(0,5),me}}
 
 /* ---------- Bon als ESC/POS (Codepage 858 für Umlaute und €) ---------- */
 const CP858={"ä":0x84,"ö":0x94,"ü":0x81,"Ä":0x8E,"Ö":0x99,"Ü":0x9A,"ß":0xE1,"€":0xD5,"é":0x82,"è":0x8A,"à":0x85,"–":0x2D,"„":0x22,"“":0x22,"”":0x22,"’":0x27,"×":0x78};
@@ -55,16 +62,18 @@ function clean(o){const items=(Array.isArray(o.items)?o.items:[]).slice(0,20).ma
   return {items,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
 async function order(o,src){const c=clean(o);if(!c.items.length)return {ok:false,error:"Keine Getränke"};
   CFG.num=CFG.num>=999?1:CFG.num+1;const num=CFG.num;
-  const st=stats(),prev=Object.assign({},st);c.items.forEach(i=>st[i.n]=(st[i.n]||0)+i.q);save();
+  const st=stats(),prev=Object.assign({},st);c.items.forEach(i=>st[i.n]=(st[i.n]||0)+i.q);
+  if(c.name){const k=nkey(c.name),t=Date.now(),g=c.items.reduce((a,i)=>a+grams(i.n)*i.q,0),p=CFG.people[k]||(CFG.people[k]={name:c.name,d:[]});p.last=t;if(g>0)p.d.push([t,Math.round(g*10)/10])}
+  save();
   let printed=true,error="";
   try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
   catch(e){printed=false;error=e.message;log("Druckfehler Nr.",num+":",e.message)}
-  return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items}}
+  return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items,sauf:sauf(c.name)}}
 /* Liste der Bestellungen für Theken-Geräte im eigenen WLAN (ohne Internet) */
 let FEED=[],SEQ=0;
 function feedLocal(r,src){FEED.push({seq:++SEQ,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now()});if(FEED.length>300)FEED.shift()}
 /* Jede Bestellung auch an die Theken-Geräte melden (Code-Anmeldung), mit Nummer, Name und Hinweis */
-function feed(r,src,id){feedLocal(r,src);if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed})}
+function feed(r,src,id){feedLocal(r,src);if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed,sauf:r.sauf})}
 function top5(r){const top=Object.entries(r.now).sort((a,b)=>b[1]-a[1]).slice(0,5);return {top,prev:Object.fromEntries(top.map(([n])=>[n,r.prev[n]||0]))}}
 
 /* ---------- Handy-Bestellungen über ntfy.sh ---------- */
@@ -107,14 +116,14 @@ http.createServer(async(req,res)=>{
   if(req.method==="OPTIONS"){res.writeHead(204);return res.end()}
   const url=decodeURIComponent(req.url.split("?")[0]);
   if(req.method==="GET"&&url==="/bridge")return send(res,200,{ok:true,name:"Party-Druckbrücke",version:2,central:true});
-  if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
+  if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),names:Object.values(CFG.people).map(p=>p.name),sauf:sauf("").top,handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
   if(req.method==="GET"&&url==="/orders"){const after=+(new URL(req.url,"http://x").searchParams.get("after")||0);return send(res,200,{ok:true,seq:SEQ,orders:FEED.filter(o=>o.seq>after)})}
   if(req.method==="GET"&&url==="/scan"){log("Suche Drucker im Netz …");return scan().then(r=>{log("Gefunden:",r.found.join(", ")||"keine");send(res,200,{ok:true,...r})},e=>send(res,500,{ok:false,error:e.message}))}
   if(req.method==="POST"&&url==="/order"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});const src=j.src==="handy"?"handy":"ipad";const r=await order(j,src);if(r.ok)feed(r,src);return send(res,200,r)}
   if(req.method==="POST"&&url==="/config"){const j=await body(req)||{};
     if(j.printerIp&&lan(String(j.printerIp).trim()))CFG.printerIp=String(j.printerIp).trim();
     if(j.next>=1&&j.next<=999)CFG.num=(+j.next)-1;
-    if(j.resetStats){CFG.day=dayKey();CFG.stats={}}
+    if(j.resetStats){CFG.day=dayKey();CFG.stats={};CFG.people={}}
     save();
     if(j.test){try{await printNet(CFG.printerIp,9100,bon(null,true));log("Testdruck an",CFG.printerIp);return send(res,200,{ok:true})}catch(e){return send(res,502,{ok:false,error:e.message})}}
     return send(res,200,{ok:true})}
