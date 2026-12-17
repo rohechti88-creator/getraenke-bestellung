@@ -776,8 +776,16 @@ function renderBar(){const L=ORD.slice().sort((a,b)=>(!!DONE[a.k]-!!DONE[b.k])||
     <button data-k="${esc(o.k)}">${DONE[o.k]?'Wieder offen':'Fertig ✓'}</button></div>`).join('');
   ORD.forEach(o=>o.fresh=false)}
 $('#srList').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;if(DONE[k])delete DONE[k];else DONE[k]=1;try{localStorage.setItem('gb_done',JSON.stringify(DONE))}catch(e){}renderBar()});
-$('#srOut').onclick=()=>{try{localStorage.removeItem('gb_role')}catch(e){}if(es)es.close();es=null;startOnline()};
-function startBar(){show('sr');renderBar();if(es)return;
+$('#srOut').onclick=()=>{try{localStorage.removeItem('gb_role')}catch(e){}if(es)es.close();es=null;clearTimeout(pollT);pollT=null;startOnline()};
+let pollT=null,pseq=0;
+async function pollLocal(){try{const j=await (await fetch('/orders?after='+pseq,{cache:'no-store'})).json();$('#srState').textContent='verbunden';$('#srState').className='ok';
+    let added=0;(j.orders||[]).forEach(x=>{pseq=Math.max(pseq,x.seq);const k=x.num+'_'+x.t;if(ORD.some(o=>o.k===k))return;const fresh=Date.now()-x.t<60000;ORD.push({k,num:x.num,name:x.name,note:x.note,items:x.items,src:x.src,t:x.t,fresh});if(fresh)added++});
+    if(added)beep();if((j.orders||[]).length)renderBar()}
+  catch(e){$('#srState').textContent='keine Verbindung …';$('#srState').className=''}
+  pollT=setTimeout(pollLocal,1500)}
+async function startBar(){show('sr');renderBar();if(es||pollT)return;
+  if(await hasBridge()){pollLocal();return}
+  if(TOPIC==='lokal'){$('#srState').textContent='Druckbrücke nicht erreichbar';return}
   const open=()=>{es=new EventSource('https://ntfy.sh/'+TOPIC+'-r/sse?since=8h');
     es.onopen=()=>{$('#srState').textContent='verbunden';$('#srState').className='ok'};
     es.onerror=()=>{$('#srState').textContent='keine Verbindung …';$('#srState').className=''};
@@ -797,6 +805,12 @@ $('#send').onclick=async()=>{
   const btn=$('#send');btn.disabled=true;btn.textContent='Wird gesendet …';$('#snErr').textContent='';
   const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8),t0=Math.floor(Date.now()/1000)-5;
   try{
+    if(await hasBridge()){
+      const c=new AbortController(),tm=setTimeout(()=>c.abort(),15000);
+      const r=await fetch('/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:it,name,note,src:'handy'}),signal:c.signal});clearTimeout(tm);
+      const j=await r.json();if(!j.ok){$('#snErr').textContent='Das hat nicht geklappt: '+(j.error||'Fehler');return}
+      party({ts:Date.now(),num:j.num,items:it,name},{prev:j.prev,now:j.now});cart={};order=[];$('#note2').value='';renderCart();return}
+    if(TOPIC==='lokal')throw new Error('kein WLAN');
     const r=await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify({id,ts:Date.now(),name,note,items:it})});
     if(!r.ok)throw new Error('send');
     btn.textContent='Theke bestätigt …';
@@ -810,7 +824,7 @@ $('#send').onclick=async()=>{
     const now=Object.fromEntries(got.top||[]);it.forEach(x=>{if(now[x.n]==null)now[x.n]=x.q});
     party(o,{prev:got.prev||{},now});
     cart={};order=[];$('#note2').value='';renderCart();
-  }catch(e){$('#snErr').textContent='Keine Verbindung. Hast du Internet? Sonst bitte am iPad bestellen.'}
+  }catch(e){$('#snErr').textContent=TOPIC==='lokal'?'Keine Verbindung zur Theke. Bist du im Party-WLAN? Sonst bitte am iPad bestellen.':'Keine Verbindung. Hast du Internet? Sonst bitte am iPad bestellen.'}
   finally{btn.disabled=false;btn.textContent='Abschicken'}
 };
 $('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};

@@ -60,8 +60,11 @@ async function order(o,src){const c=clean(o);if(!c.items.length)return {ok:false
   try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
   catch(e){printed=false;error=e.message;log("Druckfehler Nr.",num+":",e.message)}
   return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items}}
+/* Liste der Bestellungen für Theken-Geräte im eigenen WLAN (ohne Internet) */
+let FEED=[],SEQ=0;
+function feedLocal(r,src){FEED.push({seq:++SEQ,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now()});if(FEED.length>300)FEED.shift()}
 /* Jede Bestellung auch an die Theken-Geräte melden (Code-Anmeldung), mit Nummer, Name und Hinweis */
-function feed(r,src,id){if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed})}
+function feed(r,src,id){feedLocal(r,src);if(!CFG.topic)return;const t=top5(r);reply({id,ok:true,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now(),top:t.top,prev:t.prev,printed:r.printed})}
 function top5(r){const top=Object.entries(r.now).sort((a,b)=>b[1]-a[1]).slice(0,5);return {top,prev:Object.fromEntries(top.map(([n])=>[n,r.prev[n]||0]))}}
 
 /* ---------- Handy-Bestellungen über ntfy.sh ---------- */
@@ -105,8 +108,9 @@ http.createServer(async(req,res)=>{
   const url=decodeURIComponent(req.url.split("?")[0]);
   if(req.method==="GET"&&url==="/bridge")return send(res,200,{ok:true,name:"Party-Druckbrücke",version:2,central:true});
   if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
+  if(req.method==="GET"&&url==="/orders"){const after=+(new URL(req.url,"http://x").searchParams.get("after")||0);return send(res,200,{ok:true,seq:SEQ,orders:FEED.filter(o=>o.seq>after)})}
   if(req.method==="GET"&&url==="/scan"){log("Suche Drucker im Netz …");return scan().then(r=>{log("Gefunden:",r.found.join(", ")||"keine");send(res,200,{ok:true,...r})},e=>send(res,500,{ok:false,error:e.message}))}
-  if(req.method==="POST"&&url==="/order"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});const r=await order(j,"ipad");if(r.ok)feed(r,"ipad");return send(res,200,r)}
+  if(req.method==="POST"&&url==="/order"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});const src=j.src==="handy"?"handy":"ipad";const r=await order(j,src);if(r.ok)feed(r,src);return send(res,200,r)}
   if(req.method==="POST"&&url==="/config"){const j=await body(req)||{};
     if(j.printerIp&&lan(String(j.printerIp).trim()))CFG.printerIp=String(j.printerIp).trim();
     if(j.next>=1&&j.next<=999)CFG.num=(+j.next)-1;
