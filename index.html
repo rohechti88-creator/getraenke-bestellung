@@ -491,8 +491,9 @@ function menu(){
       {n:'Fanta',c:'#ff7a00',lc:'#ff8a00',f:()=>ILL.can({c:'#ff7a00',k:'fanta'})},
       {n:'Sprite',c:'#00a651',lc:'#c8ffb4',f:()=>ILL.can({c:'#00a651',k:'sprite'})},
       {n:'Wasser',c:'#1e7fe0',lc:'#9fdcff',span:2,cl:'wide',lq:'#7cc8f5',f:ILL.water}]}],
-    [{t:'Bier & Wein',h:'var(--beer)',k:1,rows:'minmax(0,1.35fr) minmax(0,1.35fr) minmax(0,.5fr)',items:[
+    [{t:'Bier & Wein',h:'var(--beer)',k:1,rows:'minmax(0,1.2fr) minmax(0,.62fr) minmax(0,1.2fr) minmax(0,.5fr)',items:[
       {n:'Pils vom Fass',c:'#e89a00',lc:'#ffc21a',lq:'#ffc21a',f:ILL.pils},
+      {n:'Pils 0,5 l',l:'Großes Pils 0,5 l',c:'#d98a00',lc:'#ffc21a',lq:'#ffc21a',cl:'h',f:ILL.pils},
       {n:'Aperol Spritz',c:'#ff4f1a',lc:'#ff6a1a',lq:'#ff8a2a',f:ILL.aperol},
       {n:'Weißwein',c:'#9a8428',lc:'#f2dd6a',lq:'#f6e07a',cl:'h',f:ILL.wine}]}],
     [{t:'Longdrinks',h:'var(--long)',k:1,f:1.55,rows:'repeat(4,minmax(0,1fr))',items:[
@@ -584,7 +585,7 @@ function reset(){clearTimeout(window._rt);cart={};order=[];renderCart();show('s1
 /* =====================  PARTY-ANIMATION  ===================== */
 let partyAt=0;
 /* ---------- Mengen pro Glas (Liter) + Art für die Sprüche ---------- */
-const VOL={'Pils vom Fass':[.3,'beer'],'Aperol Spritz':[.2,'aperol'],'Weißwein':[.2,'wine'],'Cola':[.33,'soft'],'Cola Zero':[.33,'soft'],'Fanta':[.33,'soft'],'Sprite':[.33,'soft'],'Wasser':[.5,'water'],'Wodka Energy':[.3,'long'],'Wodka Sprite':[.3,'long'],'Bacardi Sprite':[.3,'long'],'Wodka Almdudler':[.3,'long']};
+const VOL={'Pils vom Fass':[.3,'beer'],'Pils 0,5 l':[.5,'beer'],'Aperol Spritz':[.2,'aperol'],'Weißwein':[.2,'wine'],'Cola':[.33,'soft'],'Cola Zero':[.33,'soft'],'Fanta':[.33,'soft'],'Sprite':[.33,'soft'],'Wasser':[.5,'water'],'Wodka Energy':[.3,'long'],'Wodka Sprite':[.3,'long'],'Bacardi Sprite':[.3,'long'],'Wodka Almdudler':[.3,'long']};
 const vol=n=>VOL[n]||(DR[n]&&String(DR[n].f).includes('ILL.shot')?[.02,'shot']:[.3,'long']);
 const fmtL=l=>(l<10?l.toFixed(1):Math.round(l).toString()).replace('.',',')+' L';
 const nf=x=>(x<10?x.toFixed(1):Math.round(x).toString()).replace('.',',');
