@@ -38,7 +38,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 #top{display:flex;align-items:baseline;gap:14px;margin-bottom:clamp(8px,1.6vh,16px)}
 #top h1{margin:0;font:400 clamp(36px,7vh,66px)/.95 var(--D);text-transform:uppercase;letter-spacing:.01em}
 #top p{margin:0;color:#9a93a3;font-size:clamp(17px,2.6vh,24px)}
-#cols{flex:1;display:grid;grid-template-columns:1.2fr 1.35fr 1.3fr;gap:clamp(10px,1.4vw,18px);min-height:0}
+#cols{flex:1;display:grid;grid-template-columns:1.05fr 1.3fr 1.3fr;gap:clamp(10px,1.4vw,18px);min-height:0}
 .col{display:flex;flex-direction:column;min-height:0;gap:14px}
 .sec{display:flex;flex-direction:column;min-height:0;flex:var(--f,1)}
 .sec h2{margin:0 0 8px;font:400 clamp(18px,2.8vh,26px)/1 var(--D);letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:8px;white-space:nowrap}
@@ -87,6 +87,7 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 <section class="screen on" id="s1">
   <div id="main">
     <header id="top"><h1 id="t1"></h1><p id="t2"></p><div id="hello">Hallo <b id="helloN"></b> · <button id="chName">Name ändern</button></div></header>
+    <div id="snav"></div>
     <div id="cols"></div>
   </div>
   <aside id="side"><div class="in">
@@ -258,8 +259,17 @@ body.online{overflow:auto}
 .online .col{gap:0}
 .online .sec{margin-bottom:18px}
 .online .cg{grid-template-rows:none!important;grid-auto-rows:auto}
-.online .tile{height:150px}
-.online .tile.h{height:96px}
+.online .cg{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
+.online .tile{height:128px;grid-column:auto!important}
+.online .tile.h .ill{left:0;right:0;width:auto;top:5%;bottom:34%}
+.online .tile.h .lab{left:0;right:0;width:auto;top:auto;height:34%;bottom:3%;align-items:center;text-align:center}
+.online .tile.h .lab b,.online .lab b{font-size:16px}
+.online .tile.h .cnt{left:50%;top:40%;width:min(62cqh,80cqw);font-size:min(44cqh,56cqw)}
+.online .lab small{font-size:10px}
+#snav{display:none}
+.online #snav{display:flex;gap:8px;overflow-x:auto;position:sticky;top:0;z-index:5;background:#000;padding:10px 0 10px;margin:0 -12px 6px;padding-left:12px;padding-right:12px;scrollbar-width:none}
+.online #snav button{flex:none;height:40px;padding:0 14px;border-radius:20px;background:#1d1d1d;color:#fff;font:700 15px Fira,sans-serif;border:2px solid var(--h)}
+.online .sec h2{scroll-margin-top:64px}
 .online .tile.wide .ill svg{transform:none}
 .online #pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:8;gap:12px;align-items:center;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#141414;border-top:1px solid #262626;transform:translateY(110%);transition:transform .3s}
 .online #s1.has #pbar{transform:none}
@@ -437,8 +447,7 @@ body.online{overflow:auto}
    <div><label for="cT">Überschrift</label><input id="cT"></div>
    <div><label for="cS">Unterzeile</label><input id="cS"></div>
   </div>
-  <h3>Shots (leer = Standard)</h3>
-  <div class="g3"><input id="sh0" placeholder="Berentzen Saurer Apfel"><input id="sh1" placeholder="Berentzen Kirsche"><input id="sh2" placeholder="Berliner Luft"></div>
+
   <h3>Ablauf</h3>
   <div class="g2">
    <div><label for="cNum">Nächste Bon-Nummer</label><input id="cNum" inputmode="numeric" maxlength="3"></div>
@@ -507,13 +516,13 @@ const citrus=(cx,cy,r,rind,flesh)=>`<g><circle cx="${cx}" cy="${cy}" r="${r}" fi
 const ice=(x,y,s,a)=>`<g transform="rotate(${a} ${x+s/2} ${y+s/2})"><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s*.22}" fill="rgba(255,255,255,.55)" stroke="rgba(255,255,255,.95)" stroke-width="1.4"/><path d="M${x+s*.22} ${y+s*.3} l${s*.25} -${s*.08}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>`;
 
 const ILL={
- pils(){const u='i'+(U++),B='M31 16 C29 38 31 54 40 63 C44 67 47 69 50 69 C53 69 56 67 60 63 C69 54 71 38 69 16 Z';
-  return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".55" stop-color="#ffb81c"/><stop offset="1" stop-color="#e57c00"/></linearGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
+ pils(o={}){const u='i'+(U++),B='M31 16 C29 38 31 54 40 63 C44 67 47 69 50 69 C53 69 56 67 60 63 C69 54 71 38 69 16 Z';
+  return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${o.radler?'#fff6b0':'#ffe680'}"/><stop offset=".55" stop-color="${o.radler?'#ffe55c':'#ffb81c'}"/><stop offset="1" stop-color="${o.radler?'#e8c200':'#e57c00'}"/></linearGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
   ${shadow(22)}${stemBase(68)}<path d="${B}" fill="${GF}"/>
   <g clip-path="url(#${u}c)"><rect x="20" y="24" width="60" height="50" fill="url(#${u}b)"/><rect x="20" y="24" width="60" height="4" fill="#fff3b8" opacity=".8"/>${bubbles(u,[38,44,52,58,47,55,41,61],30,64)}<path d="M58 26 C62 40 60 54 54 64" stroke="rgba(255,255,255,.35)" stroke-width="5" fill="none"/></g>
   <path d="M24 29 C13 27 12 13 23 12 C22 2 36 -3 43 4 C48 -3 62 -2 64 6 C74 1 87 10 80 20 C88 24 84 33 76 30 L76 44 C76 49 70 49 70 44 L70 31 C66 33 62 33 60 31 L60 38 C60 42 55 42 55 38 L55 32 C46 33 38 33 31 31 L31 40 C31 45 25 45 25 40 Z" fill="#fff" ${GS}/><path d="M26 27 C38 31 60 31 76 26" stroke="#ece6d8" stroke-width="3" fill="none" stroke-linecap="round"/>${[[30,14,3.4],[45,8,2.8],[58,10,3],[70,15,2.6],[38,20,2],[64,21,2.2]].map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#f1ece2"/>`).join('')}<circle cx="86" cy="12" r="3" fill="#fff" ${GS}/><circle cx="14" cy="8" r="2.4" fill="#fff" ${GS}/><circle cx="90" cy="24" r="1.8" fill="#fff"/>
   
-  <path d="${B}" fill="none" ${GS}/><path d="M35 32 C34 45 37 55 42 60" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/></svg>`},
+  <path d="${B}" fill="none" ${GS}/><path d="M35 32 C34 45 37 55 42 60" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>${o.radler?citrus(80,34,12,'#f2d200','#fff07a'):''}</svg>`},
  aperol(){const u='i'+(U++),B='M19 20 C15 54 30 74 50 74 C70 74 85 54 81 20 Z';
   return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffc35c"/><stop offset=".5" stop-color="#ff7a1f"/><stop offset="1" stop-color="#e2380c"/></linearGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
   ${shadow(22)}${stemBase(73)}<path d="${B}" fill="${GF}"/>
@@ -521,12 +530,12 @@ const ILL={
   <path d="M60 8 L44 70" stroke="#2bb3a3" stroke-width="4.5" stroke-linecap="round"/><path d="M60 8 L44 70" stroke="#fff" stroke-width="4.5" stroke-dasharray="4 6" stroke-linecap="butt" opacity=".9"/>
   ${citrus(77,22,15,'#ff8a1a','#ffab38')}${citrus(14,98,11,'#ff8a1a','#ffab38')}${citrus(86,100,9,'#ff8a1a','#ffab38')}${citrus(70,108,7,'#ff8a1a','#ffab38')}
   <path d="${B}" fill="none" ${GS}/><path d="M25 30 C24 46 29 58 36 65" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/></svg>`},
- wine(){const u='i'+(U++),B='M30 10 C28 38 35 60 50 62 C65 60 72 38 70 10 Z';
-  return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff6b8"/><stop offset="1" stop-color="#e9c23a"/></linearGradient><radialGradient id="${u}g" cx=".35" cy=".35"><stop offset="0" stop-color="#e6ffb0"/><stop offset="1" stop-color="#7cb82f"/></radialGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
+ wine(o={}){const u='i'+(U++),B='M30 10 C28 38 35 60 50 62 C65 60 72 38 70 10 Z';
+  return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${o.l1||'#fff6b8'}"/><stop offset="1" stop-color="${o.l2||'#e9c23a'}"/></linearGradient><radialGradient id="${u}g" cx=".35" cy=".35"><stop offset="0" stop-color="${o.red?'#c46bd6':'#e6ffb0'}"/><stop offset="1" stop-color="${o.red?'#5a1670':'#7cb82f'}"/></radialGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
   ${shadow(24)}${stemBase(61)}<path d="${B}" fill="${GF}"/>
   <g clip-path="url(#${u}c)"><path d="M20 36 Q50 31 80 36 V70 H20Z" fill="url(#${u}b)"/><path d="M20 36 Q50 31 80 36" stroke="#fffbe0" stroke-width="2" fill="none"/></g>
   <path d="${B}" fill="none" ${GS}/><path d="M35 18 C34 34 37 48 43 55" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>
-  <g><path d="M22 84 C16 78 18 70 26 72 C30 66 38 70 34 78 Z" fill="#5aa22a"/><path d="M27 74 L27 84" stroke="#3f7a1c" stroke-width="1.2"/>${[[24,90],[32,90],[20,98],[28,98],[36,98],[24,106],[32,106],[28,113]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="url(#${u}g)" stroke="#4d8a22" stroke-width=".8"/>`).join('')}</g></svg>`},
+  <g style="${o.grapes===false?'display:none':''}"><path d="M22 84 C16 78 18 70 26 72 C30 66 38 70 34 78 Z" fill="#5aa22a"/><path d="M27 74 L27 84" stroke="#3f7a1c" stroke-width="1.2"/>${[[24,90],[32,90],[20,98],[28,98],[36,98],[24,106],[32,106],[28,113]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="url(#${u}g)" stroke="#4d8a22" stroke-width=".8"/>`).join('')}</g></svg>`},
  can(o){const u='i'+(U++),body='M27 22 Q27 16 33 14 H67 Q73 16 73 22 V100 Q73 106 67 108 H33 Q27 106 27 100 Z';
   let g='';
   if(o.k==='cola')g=`<path d="M27 56 C40 44 54 72 73 52 V61 C54 82 40 55 27 67 Z" fill="#fff"/><path d="M27 72 C42 62 56 84 73 70 V73 C56 88 42 66 27 76 Z" fill="#fff" opacity=".8"/>${bubbles(u,[36,44,60,64],30,48)}`;
@@ -548,7 +557,7 @@ const ILL={
   <rect x="40" y="5" width="20" height="12" rx="2.5" fill="#1565c0" stroke="#0d3f80" stroke-width="1.2"/><path d="M43 6 v10 M47 6 v10 M51 6 v10 M55 6 v10" stroke="#4d8fe0" stroke-width="1.2"/><rect x="39" y="16" width="22" height="4" rx="1.5" fill="#1565c0"/>${[[16,40,1],[12,62,.7],[20,80,.8],[84,50,.8],[88,72,.6]].map(([x,y,k])=>`<path transform="translate(${x} ${y}) scale(${k})" d="M0 0C-4 6-6 9-6 12a6 6 0 0 0 12 0c0-3-2-6-6-12z" fill="#fff" opacity=".9"/>`).join('')}</svg>`},
  long(o){const u='i'+(U++),B='M24 22 L28 106 Q28 112 34 112 H66 Q72 112 72 106 L76 22 Z';
   const gar=o.g==='bolt'?`<g transform="translate(36 60)"><circle cx="14" cy="14" r="13" fill="#1d1a20" stroke="#fff" stroke-width="2"/><path d="M16 3 L7 16 H13 L11 25 L21 11 H15 Z" fill="#ffe14d"/></g>`:'';
-  const rim=o.g==='lemon'?citrus(73,24,13,'#f2d200','#fff07a'):o.g==='bolt'?citrus(73,24,12,'#f2d200','#fff07a'):citrus(73,24,13,'#3f9e22','#a8e26a');
+  const rim=o.g==='rasp'?`<g>${[[66,20],[72,17],[78,21],[69,26],[75,26],[72,31]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.2" fill="#d81b60" stroke="#fff" stroke-width="1"/>`).join('')}<path d="M68 13 C70 8 76 8 78 12" stroke="#3f9e22" stroke-width="3" fill="none" stroke-linecap="round"/></g>`:o.g==='lemon'?citrus(73,24,13,'#f2d200','#fff07a'):o.g==='bolt'?citrus(73,24,12,'#f2d200','#fff07a'):citrus(73,24,13,'#3f9e22','#a8e26a');
   return `<svg viewBox="0 0 100 120"><defs><linearGradient id="${u}b" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${o.l1}"/><stop offset="1" stop-color="${o.l2}"/></linearGradient><clipPath id="${u}c"><path d="${B}"/></clipPath></defs>
   ${shadow(26)}<path d="${B}" fill="${GF}"/>
   <path d="M64 2 L48 92" stroke="${o.s}" stroke-width="5.5" stroke-linecap="round"/><path d="M64 2 L48 92" stroke="#fff" stroke-width="5.5" stroke-dasharray="5 6" opacity=".85"/>
@@ -557,6 +566,7 @@ const ILL={
   <path d="${B}" fill="none" ${GS}/><path d="M30 30 L33 98" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/>${rim}</svg>`},
  shot(o){const u='i'+(U++),B='M28 40 L33 104 Q33 110 39 110 H61 Q67 110 67 104 L72 40 Z';
   let gar='';
+  if(o.g==='multi')gar=`<g transform="translate(-18 18) scale(.7)"><path d="M28 40 L33 104 Q33 110 39 110 H61 Q67 110 67 104 L72 40 Z" fill="rgba(255,255,255,.55)" ${GS}/><path d="M30 62 L72 62 L68 104 Q67 110 61 110 H39 Q33 110 33 104Z" fill="#7cf07a"/></g><g transform="translate(52 22) scale(.7)"><path d="M28 40 L33 104 Q33 110 39 110 H61 Q67 110 67 104 L72 40 Z" fill="rgba(255,255,255,.55)" ${GS}/><path d="M30 62 L72 62 L68 104 Q67 110 61 110 H39 Q33 110 33 104Z" fill="#ff5a7a"/></g>`;
   if(o.g==='apple')gar=`<g><path d="M64 42 C64 28 80 26 84 34 C88 42 80 50 72 46 C68 48 64 47 64 42Z" fill="#7cc23a" stroke="#4d8a22" stroke-width="1.2"/><path d="M67 42 C68 33 79 32 81 37 C83 42 78 46 72 43Z" fill="#fff6d0"/><ellipse cx="73" cy="39" rx="1.2" ry="2" fill="#5a3418"/><ellipse cx="77" cy="40" rx="1.2" ry="2" fill="#5a3418"/></g>
    <g transform="translate(6 84)"><path d="M12 6 C4 2 -2 10 1 18 C3 26 10 28 12 25 C14 28 21 26 23 18 C26 10 20 2 12 6Z" fill="#8cc63f" stroke="#4d8a22" stroke-width="1.2"/><path d="M12 6 Q12 0 15 -2" stroke="#5a3418" stroke-width="1.6" fill="none"/><path d="M14 2 C18 -3 24 0 22 2 C19 4 16 4 14 2Z" fill="#3f9e22"/><circle cx="7" cy="11" r="2.2" fill="#fff" opacity=".7"/></g>`;
   if(o.g==='cherry')gar=`<g><path d="M66 22 C70 30 74 40 80 52 M66 22 C66 34 70 44 70 58" stroke="#3f7a1c" stroke-width="1.8" fill="none"/><path d="M66 22 C72 14 82 16 84 20 C78 24 70 24 66 22Z" fill="#4caf2a"/><circle cx="80" cy="58" r="8" fill="#c4002b"/><circle cx="70" cy="64" r="8" fill="#a8001f"/><circle cx="77" cy="55" r="2.4" fill="#fff" opacity=".7"/><circle cx="67" cy="61" r="2.4" fill="#fff" opacity=".7"/></g>`;
@@ -615,34 +625,45 @@ const ICON={
 
 /* =====================  GETRÄNKE  ===================== */
 function menu(){
-  const SH=[['Berentzen Saurer Apfel','#5aa61e','Saurer Apfel','Berentzen','#c6f27a','#6dbb1f','apple'],['Berentzen Kirsche','#a8102e','Kirsche','Berentzen','#ff5a7a','#a8001f','cherry'],['Berliner Luft','#14a38b','Berliner Luft','','#e9fff6','#a6efd6','mint']];
-  const sh=i=>{const s=SH[i];return {n:cfg.shots[i]||s[0],l:cfg.shots[i]?'':s[2],d:cfg.shots[i]?'':s[3],c:s[1],lc:s[5],lq:s[4],f:()=>ILL.shot({l1:s[4],l2:s[5],g:s[6]})}};
+  const L=(n,c,lq,o,x={})=>Object.assign({n,c,lc:lq,lq,f:()=>ILL.long(o)},x);
+  const W=(n,c,lq,o,x={})=>Object.assign({n,c,lc:lq,lq,f:()=>ILL.wine(o)},x);
   return [
-    [{t:'Alkoholfrei',h:'var(--soft)',k:2,rows:'repeat(3,minmax(0,1fr))',items:[
-      {n:'Cola',c:'#e0102c',lc:'#5a1a0c',f:()=>ILL.can({c:'#e0102c',k:'cola'})},
-      {n:'Cola Zero',c:'#1d1a20',lc:'#3b1408',f:()=>ILL.can({c:'#1d1a20',k:'zero'})},
+    [{t:'Softdrinks',h:'var(--soft)',k:2,rows:'repeat(3,minmax(0,1fr))',items:[
+      {n:'Coca Cola',c:'#e0102c',lc:'#5a1a0c',f:()=>ILL.can({c:'#e0102c',k:'cola'})},
+      {n:'Coca Cola Zero',c:'#1d1a20',lc:'#3b1408',f:()=>ILL.can({c:'#1d1a20',k:'zero'})},
       {n:'Fanta',c:'#ff7a00',lc:'#ff8a00',f:()=>ILL.can({c:'#ff7a00',k:'fanta'})},
       {n:'Sprite',c:'#00a651',lc:'#c8ffb4',f:()=>ILL.can({c:'#00a651',k:'sprite'})},
       {n:'Wasser',c:'#1e7fe0',lc:'#9fdcff',span:2,cl:'wide',lq:'#7cc8f5',f:ILL.water}]}],
-    [{t:'Bier & Wein',h:'var(--beer)',k:1,rows:'minmax(0,1.2fr) minmax(0,.62fr) minmax(0,1.2fr) minmax(0,.5fr)',items:[
-      {n:'Pils vom Fass',c:'#e89a00',lc:'#ffc21a',lq:'#ffc21a',f:ILL.pils},
-      {n:'Pils 0,5 l',l:'Großes Pils 0,5 l',c:'#d98a00',lc:'#ffc21a',lq:'#ffc21a',cl:'h',f:ILL.pils},
-      {n:'Aperol Spritz',c:'#ff4f1a',lc:'#ff6a1a',lq:'#ff8a2a',f:ILL.aperol},
-      {n:'Weißwein',c:'#9a8428',lc:'#f2dd6a',lq:'#f6e07a',cl:'h',f:ILL.wine}]}],
-    [{t:'Longdrinks',h:'var(--long)',k:1,f:1.55,rows:'repeat(4,minmax(0,1fr))',items:[
-      {n:'Wodka Energy',c:'#0096c7',cl:'h',lc:'#ffd23f',lq:'#ffd23f',f:()=>ILL.long({l1:'#fff27a',l2:'#ffb400',s:'#1d6fe0',g:'bolt'})},
-      {n:'Wodka Sprite',c:'#4caf2a',cl:'h',lc:'#d8ffc4',lq:'#c9f7a8',f:()=>ILL.long({l1:'#f6fff0',l2:'#bff0a0',s:'#ff4f6a',g:'lime'})},
-      {n:'Bacardi Sprite',c:'#3d3846',cl:'h',lc:'#eafff0',lq:'#dff7e4',f:()=>ILL.long({l1:'#ffffff',l2:'#d8f5dd',s:'#e3122c',g:'lemon'})},
-      {n:'Wodka Almdudler',c:'#b5651d',cl:'h',lc:'#f2c25a',lq:'#f2c25a',f:()=>ILL.long({l1:'#ffeeb0',l2:'#e8a93a',s:'#2e8b3a',g:'lemon',crush:1})}]},
-    {t:'Shots',h:'#ff3d7f',k:3,f:1,rows:'minmax(0,1fr)',items:[sh(0),sh(1),sh(2)]}]
+    [{t:'Biere',h:'var(--beer)',k:2,f:1,rows:'minmax(0,1.35fr) minmax(0,.75fr)',items:[
+      {n:'Pils vom Fass 0,25 l',l:'Pils 0,25 l',d:'vom Fass',c:'#e89a00',lc:'#ffc21a',lq:'#ffc21a',span:2,f:()=>ILL.pils()},
+      {n:'Pils vom Fass 0,5 l',l:'Pils 0,5 l',c:'#d98a00',lc:'#ffc21a',lq:'#ffc21a',cl:'h',f:()=>ILL.pils()},
+      {n:'Radler',c:'#9bb81e',lc:'#ffe55c',lq:'#ffe55c',cl:'h',f:()=>ILL.pils({radler:1})}]},
+     {t:'Wein & Aperitifs',h:'#ff6a3d',k:2,f:1.35,rows:'minmax(0,1.25fr) minmax(0,.7fr) minmax(0,.7fr)',items:[
+      {n:'Aperol Spritz',c:'#ff4f1a',lc:'#ff6a1a',lq:'#ff8a2a',span:2,f:ILL.aperol},
+      W('Weißwein trocken','#9a8428','#f6e07a',{},{cl:'h',l:'Weißwein',d:'trocken'}),
+      W('Weißwein süß & fruchtig','#c28f1c','#ffd24a',{l1:'#ffe9a0',l2:'#f0b020'},{cl:'h',l:'Weißwein',d:'süß & fruchtig'}),
+      L('Weißweinschorle','#4f9d8f','#eef7c8',{l1:'#fbffe6',l2:'#e6efb0',s:'#ffd23d',g:'lemon'},{cl:'h',l:'Weinschorle',d:'Weißwein'}),
+      W('Rotwein Merlot trocken','#7a0d22','#a0162e',{l1:'#c0243c',l2:'#6e0818',red:1},{cl:'h',l:'Rotwein',d:'Merlot trocken'})]}],
+    [{t:'Longdrinks',h:'var(--long)',k:2,f:1.75,rows:'repeat(4,minmax(0,1fr))',items:[
+      L('Vodka Energy','#0096c7','#ffd23f',{l1:'#fff27a',l2:'#ffb400',s:'#1d6fe0',g:'bolt'},{span:2,cl:'h'}),
+      L('Bacardi Razzberry Sprite','#c2185b','#ff8fb8',{l1:'#ffd0e2',l2:'#ff5c93',s:'#3f9e22',g:'rasp'},{l:'Razzberry Sprite',d:'Bacardi',cl:'h'}),
+      L('Bacardi Cola','#5a2d22','#8a3b1f',{l1:'#a0522d',l2:'#3b1408',s:'#e3122c',g:'lime'},{l:'Cola',d:'Bacardi',cl:'h'}),
+      L('Vodka Sprite','#4caf2a','#c9f7a8',{l1:'#f6fff0',l2:'#bff0a0',s:'#ff4f6a',g:'lime'},{l:'Sprite',d:'Absolut Vodka',cl:'h'}),
+      L('Vodka Cola','#8b1a1a','#8a3b1f',{l1:'#a0522d',l2:'#3b1408',s:'#ffd23d',g:'lemon'},{l:'Cola',d:'Absolut Vodka',cl:'h'}),
+      L('Vodka Fanta','#ff7a00','#ffa03a',{l1:'#ffc04a',l2:'#ff7a00',s:'#1d5fd1',g:'lemon'},{l:'Fanta',d:'Absolut Vodka',cl:'h'}),
+      L('Vodka Almdudler','#b5651d','#f2c25a',{l1:'#ffeeb0',l2:'#e8a93a',s:'#2e8b3a',g:'lemon',crush:1},{l:'Almdudler',d:'Absolut Vodka',cl:'h'})]},
+     {t:'Shots',h:'#ff3d7f',k:1,f:.45,rows:'minmax(0,1fr)',items:[
+      {n:'Shot',l:'Shot',d:'diverse · Sorte im Hinweis',c:'#7b3fe4',lc:'#c86bff',lq:'#c86bff',cl:'h',f:()=>ILL.shot({l1:'#e9d0ff',l2:'#9b4dff',g:'multi'})}]}]
   ];
 }
 let DR={};
 function renderMenu(){
   DR={};
-  const sec=g=>`<div class="sec" style="--h:${g.h};--f:${g.f||1}"><h2>${esc(g.t)}</h2><div class="cg" style="--k:${g.k};--rows:${g.rows}">${
-    g.items.map(i=>{DR[i.n]=i;return `<button class="tile ${i.cl||''}" data-n="${esc(i.n)}" style="--c:${i.c}${i.span?';grid-column:span '+i.span:''}"><div class="ill">${i.f()}</div><div class="lab">${i.d?`<small>${esc(i.d)}</small>`:''}<b>${esc(i.l||i.n)}</b></div><span class="cnt"></span></button>`}).join('')}</div></div>`;
+  let si=0;const nav=[];
+  const sec=g=>{const id='sec'+(si++);nav.push(`<button style="--h:${g.h}" data-go="${id}">${esc(g.t)}</button>`);return `<div class="sec" style="--h:${g.h};--f:${g.f||1}"><h2 id="${id}">${esc(g.t)}</h2><div class="cg" style="--k:${g.k};--rows:${g.rows}">${
+    g.items.map(i=>{DR[i.n]=i;return `<button class="tile ${i.cl||''}" data-n="${esc(i.n)}" style="--c:${i.c}${i.span?';grid-column:span '+i.span:''}"><div class="ill">${i.f()}</div><div class="lab">${i.d?`<small>${esc(i.d)}</small>`:''}<b>${esc(i.l||i.n)}</b></div><span class="cnt"></span></button>`}).join('')}</div></div>`};
   $('#cols').innerHTML=menu().map(col=>`<div class="col">${col.map(sec).join('')}</div>`).join('');
+  $('#snav').innerHTML=nav.join('');
   $('#t1').textContent=cfg.title;$('#t2').textContent=cfg.sub;
   $('#lockT').textContent=cfg.title;$('#lockS').textContent=cfg.sub;
   $('#p1').textContent=cfg.title;$('#p2').textContent=cfg.sub;
@@ -670,6 +691,7 @@ function add(n,d){if(!cart[n]){cart[n]=0;if(!order.includes(n))order.push(n)}car
 $('#cols').addEventListener('click',e=>{const t=e.target.closest('.tile');if(t)add(t.dataset.n,1)});
 $('#lines').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)add(b.dataset.p,1);if(b.dataset.m)add(b.dataset.m,-1)});
 $('#clr').onclick=()=>{cart={};order=[];renderCart()};
+$('#snav').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth',block:'start'})});
 $('#lines2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p)add(b.dataset.p,1);if(b.dataset.m)add(b.dataset.m,-1)});
 function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id))}
 
@@ -799,7 +821,7 @@ function reset(){clearTimeout(window._rt);cart={};order=[];renderCart();show('s1
 /* =====================  PARTY-ANIMATION  ===================== */
 let partyAt=0;
 /* ---------- Mengen pro Glas (Liter) + Art für die Sprüche ---------- */
-const VOL={'Pils vom Fass':[.3,'beer'],'Pils 0,5 l':[.5,'beer'],'Aperol Spritz':[.2,'aperol'],'Weißwein':[.2,'wine'],'Cola':[.33,'soft'],'Cola Zero':[.33,'soft'],'Fanta':[.33,'soft'],'Sprite':[.33,'soft'],'Wasser':[.5,'water'],'Wodka Energy':[.3,'long'],'Wodka Sprite':[.3,'long'],'Bacardi Sprite':[.3,'long'],'Wodka Almdudler':[.3,'long']};
+const VOL={'Pils vom Fass 0,25 l':[.25,'beer'],'Pils vom Fass 0,5 l':[.5,'beer'],'Radler':[.33,'beer'],'Aperol Spritz':[.2,'aperol'],'Weißwein trocken':[.2,'wine'],'Weißwein süß & fruchtig':[.2,'wine'],'Weißweinschorle':[.25,'wine'],'Rotwein Merlot trocken':[.2,'wine'],'Coca Cola':[.33,'soft'],'Coca Cola Zero':[.33,'soft'],'Fanta':[.33,'soft'],'Sprite':[.33,'soft'],'Wasser':[.5,'water'],'Shot':[.02,'shot']};
 const vol=n=>VOL[n]||(DR[n]&&String(DR[n].f).includes('ILL.shot')?[.02,'shot']:[.3,'long']);
 const fmtL=l=>(l<10?l.toFixed(1):Math.round(l).toString()).replace('.',',')+' L';
 const nf=x=>(x<10?x.toFixed(1):Math.round(x).toString()).replace('.',',');
@@ -884,7 +906,7 @@ $('#pp').addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(!b
   if(pin.length===4){if(pin===cfg.pin){closePin();openAdm()}else{const el=$('#dots');el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad');pin='';setTimeout(dots,350)}}});
 
 function openAdm(){
-  $('#cT').value=cfg.title;$('#cS').value=cfg.sub;cfg.shots.forEach((s,i)=>$('#sh'+i).value=s);
+  $('#cT').value=cfg.title;$('#cS').value=cfg.sub;
   $('#cNum').value=num>=999?1:num+1;$('#cPr').value=cfg.print;$('#cIp').value=cfg.pip||'192.168.0.129';brStatus();$('#cFs').value=cfg.fs;$('#cPin').value='';$('#msg').textContent='';
   $('#hist').innerHTML=hist.length?hist.map((o,i)=>`<div><b>${o.num}</b><span>${new Date(o.ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} · ${o.items.map(x=>x.q+'× '+esc(x.n)).join(', ')}</span><button data-r="${i}">Nachdrucken</button></div>`).join(''):'<p style="color:var(--mute)">Noch keine Bestellungen.</p>';
   hasBridge().then(async ok=>{if(!ok)return;try{const j=await (await fetch('/state',{cache:'no-store'})).json();$('#cNum').value=j.next;const en=Object.entries(j.stats||{}).sort((a,b)=>b[1]-a[1]);
@@ -901,7 +923,7 @@ $('#aSave').onclick=()=>{
   if(!(nn>=1&&nn<=999)){$('#msg').textContent='Die Nummer muss zwischen 1 und 999 liegen.';return}
   num=nn-1;store.set('num',num);
   hasBridge().then(ok=>ok&&fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({next:nn,printerIp:$('#cIp').value.trim()||'192.168.0.129'})}));
-  cfg={title:$('#cT').value.trim()||'Louis & Nico',sub:$('#cS').value.trim(),shots:[0,1,2].map(i=>$('#sh'+i).value.trim()),print:$('#cPr').value,pip:($('#cIp').value.trim()||'192.168.0.129'),fs:$('#cFs').value,pin:np||cfg.pin};
+  cfg={title:$('#cT').value.trim()||'Louis & Nico',sub:$('#cS').value.trim(),shots:cfg.shots||['','',''],print:$('#cPr').value,pip:($('#cIp').value.trim()||'192.168.0.129'),fs:$('#cFs').value,pin:np||cfg.pin};
   store.set('cfg',cfg);renderMenu();reset();unlocked=false;
   $('#adm').classList.remove('on');
   if(cfg.fs==='on'&&!fsEl())enterFs();
