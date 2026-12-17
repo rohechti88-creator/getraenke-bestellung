@@ -119,6 +119,14 @@ button:focus-visible{outline:3px solid var(--long);outline-offset:2px}
 .online #hello{display:block;width:100%;color:#9a93a3;font:600 16px Fira,sans-serif}
 .online #hello button{color:#fff;text-decoration:underline;padding:4px}
 </style>
+<section class="screen" id="land"><div class="w">
+  <h2 id="lnT">Louis &amp; Nico</h2>
+  <p class="sub">Bestellen geht über das Party-WLAN.</p>
+  <div class="ls"><b>1</b><span>In den WLAN-Einstellungen mit <strong>Getränkebestellung</strong> verbinden. Ohne Passwort.</span></div>
+  <div class="ls"><b>2</b><span>Dann hier tippen:</span></div>
+  <a class="go" id="lnGo" href="http://192.168.0.10:9181/?t=lokal">Zur Bestellung</a>
+  <p id="snNote">Klappt es nicht? Im WLAN „Getränkebestellung“ im Browser <strong>192.168.0.10:9181</strong> eingeben oder vorne am iPad bestellen.</p>
+</div></section>
 <section class="screen" id="sl"><div class="w">
   <h1 id="slT"></h1><p id="slS"></p>
   <div id="nameBox" class="bx">
@@ -412,6 +420,12 @@ body.online{overflow:auto}
 #whoSkip{color:#c9c2d1!important}
 .online .wr{grid-template-columns:1fr}
 .ord li small{color:#6a6372;font-weight:600}
+#land .w{display:flex;flex-direction:column;gap:16px;padding:8vh 18px 4vh;max-width:560px;margin:0 auto}
+#land h2{margin:0;font:400 46px/1 Anton,sans-serif;text-transform:uppercase;color:#fff}
+#land .sub{margin:0;color:#ffd23d;font:700 19px Fira,sans-serif}
+.ls{display:flex;gap:14px;align-items:center;background:#161616;border:2px solid #2a2a2a;border-radius:8px;padding:14px;font:600 19px/1.3 Fira,sans-serif;color:#fff}
+.ls b{flex:none;width:44px;height:44px;border-radius:50%;background:#ffd23d;color:#000;display:flex;align-items:center;justify-content:center;font:400 26px Anton,sans-serif}
+#lnGo{display:flex;align-items:center;justify-content:center;text-decoration:none}
 </style>
 <section class="screen" id="s3">
   <div id="rays"></div>
@@ -908,7 +922,9 @@ $('#send').onclick=async()=>{
   finally{btn.disabled=false;btn.textContent='Abschicken'}
 };
 $('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};
-if(ONLINE)startOnline();
+/* Alter QR-Code (GitHub-Seite): im Party-WLAN gibt es kein Internet, also zur Bestellseite auf dem Mac schicken */
+if(ONLINE&&TOPIC!=='lokal'&&/github\.io$/.test(location.hostname)){$('#lnT').textContent=cfg.title;show('land')}
+else if(ONLINE)startOnline();
 $('#s3').onclick=()=>{if(!ONLINE&&Date.now()-partyAt>4500)reset()};
 function reset(){clearTimeout(window._rt);$('#who').classList.remove('on');if(whoDone)whoDone(null);clearTimeout(window._ph);$('#s3').classList.remove('ph2');cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
 
