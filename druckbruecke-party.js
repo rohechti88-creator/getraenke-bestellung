@@ -24,8 +24,10 @@ const GR={"Pils vom Fass 0,25 l":9.6,"Pils vom Fass 0,5 l":19.2,"Radler":6.6,"Ap
 const grams=n=>GR[n]!=null?GR[n]:(/vodka|wodka|bacardi|rum|gin|whisk/i.test(n)?10.5:0);
 function pmCalc(d,now){let pm=0,last=null;d.forEach(([t,g])=>{if(last!=null)pm=Math.max(0,pm-.15*(t-last)/3600e3);pm+=g/45;last=t});if(last!=null)pm=Math.max(0,pm-.15*(now-last)/3600e3);return Math.round(pm*100)/100}
 const nkey=n=>n.toLowerCase().replace(/\s+/g," ").trim();
-function sauf(name){const P=CFG.people,now=Date.now(),all=Object.values(P).map(p=>[p.name,pmCalc(p.d,now)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
-  const p=name&&P[nkey(name)],me=p?{name:p.name,pm:pmCalc(p.d,now),before:pmCalc(p.d.filter(x=>x[0]<p.last),p.last),rank:all.findIndex(e=>e[0]===p.name)+1}:null;return {top:all.slice(0,5),me}}
+function sauf(names){const P=CFG.people,now=Date.now(),all=Object.values(P).map(p=>[p.name,pmCalc(p.d,now)]).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  const mine=[...new Set((names||[]).map(nkey))].map(k=>P[k]).filter(Boolean).map(p=>({name:p.name,pm:pmCalc(p.d,now),before:pmCalc(p.d.filter(x=>x[0]<p.last),p.last),rank:all.findIndex(e=>e[0]===p.name)+1}));return {top:all.slice(0,5),mine}}
+/* Wer hat welches Glas? who = Namen pro Glas; ohne who zählt alles für den Besteller */
+function attrib(items,name,anon){const m={};items.forEach(i=>{const g=grams(i.n);if(i.who&&i.who.length)i.who.forEach(w=>{const k=nkey(w);(m[k]=m[k]||{name:w,g:0}).g+=g});else if(!anon&&name&&g>0){const k=nkey(name);(m[k]=m[k]||{name,g:0}).g+=g*i.q}});return m}
 
 /* ---------- Bon als ESC/POS (Codepage 858 für Umlaute und €) ---------- */
 const CP858={"ä":0x84,"ö":0x94,"ü":0x81,"Ä":0x8E,"Ö":0x99,"Ü":0x9A,"ß":0xE1,"€":0xD5,"é":0x82,"è":0x8A,"à":0x85,"–":0x2D,"„":0x22,"“":0x22,"”":0x22,"’":0x27,"×":0x78};
@@ -36,7 +38,7 @@ function bon(o,test){const b=[0x1B,0x40,0x1B,0x74,19];
   else{line(o.src==="handy"?"HANDY-BESTELLUNG":"NUMMER",{bold:1});line(String(o.num),{bold:1,sz:0x55});
     if(o.name)wrap(o.name,21).forEach(l=>line(l,{bold:1,sz:0x11}));
     line("-".repeat(42),{a:0});
-    o.items.forEach(i=>wrap(i.q+"x "+i.n,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11})));
+    o.items.forEach(i=>{wrap(i.q+"x "+i.n,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11}));if(i.who&&i.who.length)wrap("   "+i.who.join(", "),42).forEach(l=>line(l,{a:0,bold:1}))});
     if(o.note){line("-".repeat(42),{a:0});wrap("Hinweis: "+o.note,21).forEach(l=>line(l,{a:0,bold:1,sz:0x11}))}
     line("-".repeat(42),{a:0});line(new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr",{a:1})}
   b.push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x61,0,0x1B,0x64,4,0x1D,0x56,66,0);return Buffer.from(b)}
@@ -58,17 +60,19 @@ function printNet(ip,port,data){const run=LOCK.then(()=>new Promise((ok,bad)=>{l
   s.on("error",e=>fin(e));s.on("close",()=>fin())}));LOCK=run.catch(()=>{});return run}
 
 /* ---------- Eine Bestellung: Nummer vergeben, zählen, drucken ---------- */
-function clean(o){const items=(Array.isArray(o.items)?o.items:[]).slice(0,20).map(i=>({n:String(i&&i.n||"").replace(/[\u0000-\u001f]/g,"").slice(0,40).trim(),q:Math.max(1,Math.min(9,parseInt(i&&i.q,10)||1))})).filter(i=>i.n);
-  return {items,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
+const cs=(v,n)=>String(v||"").replace(/[\u0000-\u001f]/g,"").slice(0,n).trim();
+function clean(o){const items=(Array.isArray(o.items)?o.items:[]).slice(0,20).map(i=>{const x={n:cs(i&&i.n,40),q:Math.max(1,Math.min(9,parseInt(i&&i.q,10)||1))};
+    const w=Array.isArray(i&&i.who)?i.who.slice(0,x.q).map(v=>cs(v,20)).filter(Boolean):[];if(w.length)x.who=w;return x}).filter(i=>i.n);
+  return {items,anon:!!o.anon,name:String(o.name||"").replace(/[\u0000-\u001f]/g,"").slice(0,20).trim(),note:String(o.note||"").replace(/[\u0000-\u001f]/g," ").slice(0,80).trim()}}
 async function order(o,src){const c=clean(o);if(!c.items.length)return {ok:false,error:"Keine Getränke"};
   CFG.num=CFG.num>=999?1:CFG.num+1;const num=CFG.num;
   const st=stats(),prev=Object.assign({},st);c.items.forEach(i=>st[i.n]=(st[i.n]||0)+i.q);
-  if(c.name){const k=nkey(c.name),t=Date.now(),g=c.items.reduce((a,i)=>a+grams(i.n)*i.q,0),p=CFG.people[k]||(CFG.people[k]={name:c.name,d:[]});p.last=t;if(g>0)p.d.push([t,Math.round(g*10)/10])}
+  const m=attrib(c.items,c.name,c.anon),t=Date.now();Object.entries(m).forEach(([k,v])=>{const p=CFG.people[k]||(CFG.people[k]={name:v.name,d:[]});p.last=t;if(v.g>0)p.d.push([t,Math.round(v.g*10)/10])});
   save();
   let printed=true,error="";
   try{await printNet(CFG.printerIp,9100,bon({num,name:c.name,note:c.note,items:c.items,src}));log("Bon Nr.",num,src==="handy"?"(Handy, "+(c.name||"ohne Name")+")":"(iPad)",c.items.map(i=>i.q+"x "+i.n).join(", "))}
   catch(e){printed=false;error=e.message;log("Druckfehler Nr.",num+":",e.message)}
-  return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items,sauf:sauf(c.name)}}
+  return {ok:true,num,prev,now:Object.assign({},st),printed,error,name:c.name,note:c.note,items:c.items,sauf:sauf(Object.values(m).map(v=>v.name))}}
 /* Liste der Bestellungen für Theken-Geräte im eigenen WLAN (ohne Internet) */
 let FEED=[],SEQ=0;
 function feedLocal(r,src){FEED.push({seq:++SEQ,num:r.num,name:r.name,note:r.note,items:r.items,src,t:Date.now()});if(FEED.length>300)FEED.shift()}
@@ -116,7 +120,7 @@ http.createServer(async(req,res)=>{
   if(req.method==="OPTIONS"){res.writeHead(204);return res.end()}
   const url=decodeURIComponent(req.url.split("?")[0]);
   if(req.method==="GET"&&url==="/bridge")return send(res,200,{ok:true,name:"Party-Druckbrücke",version:2,central:true});
-  if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),names:Object.values(CFG.people).map(p=>p.name),sauf:sauf("").top,handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
+  if(req.method==="GET"&&url==="/state")return send(res,200,{ok:true,printerIp:CFG.printerIp,next:CFG.num>=999?1:CFG.num+1,stats:stats(),names:Object.values(CFG.people).map(p=>p.name),sauf:sauf([]).top,handy:!!CFG.topic,handyOnline:Date.now()-lastMsg<90000});
   if(req.method==="GET"&&url==="/orders"){const after=+(new URL(req.url,"http://x").searchParams.get("after")||0);return send(res,200,{ok:true,seq:SEQ,orders:FEED.filter(o=>o.seq>after)})}
   if(req.method==="GET"&&url==="/scan"){log("Suche Drucker im Netz …");return scan().then(r=>{log("Gefunden:",r.found.join(", ")||"keine");send(res,200,{ok:true,...r})},e=>send(res,500,{ok:false,error:e.message}))}
   if(req.method==="POST"&&url==="/order"){const j=await body(req);if(!j)return send(res,400,{ok:false,error:"Kein gültiger Auftrag"});const src=j.src==="handy"?"handy":"ipad";const r=await order(j,src);if(r.ok)feed(r,src);return send(res,200,r)}
