@@ -1029,7 +1029,9 @@ function enterFs(){const d=document.documentElement;try{(d.requestFullscreen||d.
 function exitFs(){try{(document.exitFullscreen||document.webkitExitFullscreen||function(){}).call(document)}catch(e){}}
 function lockOn(first){if(cfg.fs!=='on'||unlocked)return;$('#start').textContent=first?'Antippen zum Starten':'Antippen zum Weitermachen';$('#lock').classList.add('on')}
 $('#start').onclick=()=>{enterFs();$('#lock').classList.remove('on')};
-['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,()=>{if(!fsEl()&&!printing)lockOn(false)}));
+/* iPad: Safari verlässt den Vollbildmodus, sobald die Tastatur aufgeht. Dort sperrt der Geführte Zugriff, also keine Sperrseite */
+const TOUCHPAD=/iPad|iPhone|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,()=>{if(TOUCHPAD)return;const ae=document.activeElement;if(ae&&/INPUT|TEXTAREA/.test(ae.tagName))return;if(!fsEl()&&!printing)lockOn(false)}));
 window.addEventListener('beforeunload',e=>{if(!unlocked&&!ONLINE){e.preventDefault();e.returnValue=''}});
 if(!ONLINE)try{history.pushState(null,'',location.href)}catch(e){}
 window.addEventListener('popstate',()=>{if(!unlocked&&!ONLINE)try{history.pushState(null,'',location.href)}catch(e){}});
