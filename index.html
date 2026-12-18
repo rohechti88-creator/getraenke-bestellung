@@ -430,6 +430,25 @@ body.online{overflow:auto}
 .ls{display:flex;gap:14px;align-items:center;background:#161616;border:2px solid #2a2a2a;border-radius:8px;padding:14px;font:600 19px/1.3 Fira,sans-serif;color:#fff}
 .ls b{flex:none;width:44px;height:44px;border-radius:50%;background:#ffd23d;color:#000;display:flex;align-items:center;justify-content:center;font:400 26px Anton,sans-serif}
 #lnGo{display:flex;align-items:center;justify-content:center;text-decoration:none}
+#kb{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#121212;border-top:2px solid #2c2c2c;padding:10px 10px calc(10px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s cubic-bezier(.2,.8,.3,1);box-shadow:0 -20px 40px rgba(0,0,0,.6)}
+#kb.on{transform:none}
+.kbh{display:flex;gap:10px;align-items:stretch;margin-bottom:8px}
+.kbv{flex:1;min-width:0;background:#000;border:2px solid #ffd23d;border-radius:8px;padding:6px 14px;display:flex;align-items:center;gap:10px;font:800 26px/1.2 Fira,sans-serif;color:#fff;overflow:hidden;white-space:nowrap}
+.kbv small{font:700 15px Fira,sans-serif;color:#9a93a3;flex:none}
+.kbv i{flex:none;width:3px;height:30px;background:#ffd23d;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#kbX{flex:none;background:#ffd23d;color:#000;border:0;border-radius:8px;padding:0 22px;font:800 20px Fira,sans-serif}
+#kbS{display:flex;gap:8px;min-height:46px;margin-bottom:8px;overflow:hidden}
+#kbS button{flex:none;background:#2a2210;border:2px solid #ffd23d;color:#fff;border-radius:23px;padding:0 18px;font:800 19px Fira,sans-serif}
+#kbK{display:flex;flex-direction:column;gap:7px}
+.kr{display:flex;gap:7px}
+.kr button{flex:1;height:clamp(50px,7.2vh,72px);background:#2c2c2c;border:0;border-bottom:3px solid #1a1a1a;border-radius:8px;color:#fff;font:700 clamp(20px,3vh,28px) Fira,sans-serif;touch-action:manipulation}
+.kr button:active{background:#4a4a4a}
+.kr .w15{flex:1.5}.kr .w5{flex:5}.kr .w2{flex:2}
+.kr .sh.on{background:#fff;color:#000}
+.kr .nx{background:var(--red);border-bottom-color:#8f0718}
+body.kbon #who .wp{padding-bottom:48vh}
+input[data-kb].kba{border-color:#ffd23d!important;box-shadow:0 0 0 3px rgba(255,210,61,.35)}
 .drunk{width:100%;margin-top:10px;background:none;border:2px solid #3a3a3a;border-radius:8px;color:#c9c2d1;font:700 16px/1.2 Fira,sans-serif;padding:12px 10px}
 .drunk:disabled{opacity:.3}
 </style>
@@ -476,6 +495,7 @@ body.online{overflow:auto}
 #pp .x{font:700 18px Fira,sans-serif;background:transparent;box-shadow:none;color:var(--mute)}
 </style>
 <button id="hot" aria-hidden="true" tabindex="-1"></button>
+<div id="kb" aria-hidden="true"><div class="kbh"><div class="kbv"><small id="kbL"></small><span id="kbT"></span><i></i></div><button id="kbX">Fertig</button></div><div id="kbS"></div><div id="kbK"></div></div>
 <div id="who" role="dialog" aria-modal="true"><div class="wp">
   <h2>Wer trinkt was?</h2>
   <p class="sub">Für die Säuferliste: bei jedem Glas den Namen eintragen.</p>
@@ -802,6 +822,30 @@ async function brStatus(){const el=$('#brInfo');el.textContent='Druckbrücke wir
 $('#aTest').onclick=async()=>{const el=$('#brInfo');cfg.pip=$('#cIp').value.trim()||'192.168.0.129';
   if(!(await hasBridge())){el.textContent='Keine Druckbrücke erreichbar. Läuft das Fenster auf dem Mac, und ist die Seite über http://…:9181 geöffnet?';return}
   el.textContent='Testdruck wird gesendet …';try{const r=await fetch('/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:true,printerIp:cfg.pip})});const j=await r.json();if(!j.ok)throw new Error(j.error||'Drucker antwortet nicht');el.textContent='Testdruck an '+cfg.pip+' gesendet. Kam ein Zettel raus? Dann Speichern.'}catch(e){el.textContent='Fehler: '+e.message}};
+/* ---------- Eigene Bildschirmtastatur fürs iPad: nichts verschiebt sich, keine Safari-Tastatur ---------- */
+const KIOSK=!ONLINE&&/iPad|iPhone|Android/.test(navigator.userAgent)||(!ONLINE&&navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+let KBT=null,kbShift=true;
+const KROWS=[['Q','W','E','R','T','Z','U','I','O','P','Ü'],['A','S','D','F','G','H','J','K','L','Ö','Ä'],['⇧','Y','X','C','V','B','N','M','ß','⌫'],['-','␣','→']];
+function kbRender(){$('#kbK').innerHTML=KROWS.map(r=>`<div class="kr">${r.map(k=>{const cls=k==='⇧'?'w15 sh'+(kbShift?' on':''):k==='⌫'?'w15':k==='␣'?'w5':k==='→'?'w2 nx':'';const lab=k==='␣'?'Leertaste':k==='→'?'Weiter':(k.length===1&&!kbShift?k.toLowerCase():k);return `<button class="${cls}" data-k="${k}">${lab}</button>`}).join('')}</div>`).join('')}
+function kbView(){if(!KBT)return;$('#kbT').textContent=KBT.value;$('#kbL').textContent=KBT.dataset.kbl||KBT.placeholder||'';
+  const v=KBT.value.trim().toLowerCase(),opts=KBT.hasAttribute('list')?[...document.querySelectorAll('#nmL option')].map(o=>o.value):[];
+  $('#kbS').innerHTML=opts.filter(n=>n.toLowerCase()!==v&&n.toLowerCase().startsWith(v)).slice(0,7).map(n=>`<button data-s="${esc(n)}">${esc(n)}</button>`).join('')}
+function kbOpen(el){if(KBT)KBT.classList.remove('kba');KBT=el;el.classList.add('kba');kbShift=!el.value||/[\s-]$/.test(el.value);kbRender();kbView();$('#kb').classList.add('on');document.body.classList.add('kbon');
+  setTimeout(()=>el.scrollIntoView({block:'center',behavior:'smooth'}),60)}
+function kbClose(){if(KBT)KBT.classList.remove('kba');KBT=null;$('#kb').classList.remove('on');document.body.classList.remove('kbon')}
+function kbType(k){if(!KBT)return;const el=KBT,max=+el.maxLength>0?+el.maxLength:80;
+  if(k==='⌫'){el.value=el.value.slice(0,-1);kbShift=!el.value||/[\s-]$/.test(el.value)}
+  else if(k==='⇧'){kbShift=!kbShift}
+  else if(k==='→'){const list=[...document.querySelectorAll('#who.on input[data-kb]')],i=list.indexOf(el);if(i>=0&&list[i+1]){kbOpen(list[i+1]);return}kbClose();return}
+  else{const ch=k==='␣'?' ':(kbShift?k:k.toLowerCase());if(el.value.length<max&&!(ch===' '&&(!el.value||/\s$/.test(el.value)))){el.value+=ch;kbShift=ch===' '||ch==='-'}}
+  el.classList.remove('bad');kbRender();kbView()}
+$('#kbK').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;e.preventDefault();kbType(b.dataset.k)});
+$('#kbS').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!KBT)return;e.preventDefault();KBT.value=b.dataset.s;KBT.classList.remove('bad');kbType('→')});
+$('#kbX').onclick=kbClose;
+document.addEventListener('click',e=>{if(!KIOSK)return;const el=e.target.closest&&e.target.closest('input[data-kb]');if(el){e.preventDefault();kbOpen(el)}},true);
+document.addEventListener('keydown',e=>{if(!KBT)return;if(e.key==='Backspace'){e.preventDefault();kbType('⌫')}else if(e.key==='Enter'){e.preventDefault();kbType('→')}else if(e.key.length===1&&!e.metaKey&&!e.ctrlKey){e.preventDefault();const shiftWas=kbShift;kbShift=e.key!==e.key.toLowerCase();kbType(e.key===' '?'␣':e.key.toUpperCase());if(e.key===' ')kbShift=shiftWas||true}},true);
+function kbPrep(el,label){el.setAttribute('data-kb','');if(label)el.dataset.kbl=label;if(KIOSK){el.readOnly=true;el.setAttribute('inputmode','none')}}
+kbPrep($('#note'),'Hinweis');
 let whoDone=null;
 /* Fragt pro alkoholischem Glas den Namen ab. Ergebnis: {items (mit who), anon} oder null (zurück) */
 function askWho(it,self,nobon){
@@ -811,17 +855,17 @@ function askWho(it,self,nobon){
   if(!rows.length)return Promise.resolve(done([],false));
   if(self&&rows.length===1)return Promise.resolve(done([{n:rows[0].n,v:self}],false));
   return new Promise(res=>{
-    whoDone=v=>{whoDone=null;$('#who').classList.remove('on');res(v)};
+    whoDone=v=>{whoDone=null;kbClose();$('#who').classList.remove('on');res(v)};
     $('#whoErr').textContent='';
     $('#whoRows').innerHTML=rows.map((r,j)=>`<div class="wr" style="--c:${DR[r.n]?DR[r.n].c:'var(--red)'}"><b>${esc(DR[r.n]&&DR[r.n].l||r.n)}${r.q>1?`<small>Glas ${r.k+1} von ${r.q}</small>`:''}</b><input class="note" maxlength="20" list="nmL" autocomplete="off" autocapitalize="words" enterkeyhint="${j<rows.length-1?'next':'send'}" placeholder="Name" value="${j===0&&self?esc(self):''}"></div>`).join('');
-    const ins=[...document.querySelectorAll('#whoRows input')];
+    const ins=[...document.querySelectorAll('#whoRows input')];ins.forEach(el=>kbPrep(el,el.closest('.wr').querySelector('b').firstChild.textContent));
     ins.forEach((el,j)=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();(ins[j+1]||$('#whoGo')).focus();if(!ins[j+1])$('#whoGo').click()}}));
-    $('#whoGo').onclick=()=>{const empty=ins.filter(el=>!el.value.trim());if(empty.length){empty.forEach(el=>{el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad')});$('#whoErr').textContent='Bitte bei jedem Glas einen Namen eintragen – oder „Ohne Namen bestellen“.';empty[0].focus();return}
+    $('#whoGo').onclick=()=>{const empty=ins.filter(el=>!el.value.trim());if(empty.length){empty.forEach(el=>{el.classList.remove('bad');void el.offsetWidth;el.classList.add('bad')});$('#whoErr').textContent='Bitte bei jedem Glas einen Namen eintragen – oder „Ohne Namen bestellen“.';if(KIOSK)kbOpen(empty[0]);else empty[0].focus();return}
       whoDone(done(rows.map((r,j)=>({n:r.n,v:ins[j].value.trim().slice(0,20)})),false))};
     $('#whoSkip').onclick=()=>whoDone(done([],true));
     $('#whoBack').onclick=()=>whoDone(null);
     $('#who').classList.add('on');$('#who').scrollTop=0;
-    const first=ins.find(el=>!el.value);if(first&&!matchMedia('(pointer:coarse)').matches)first.focus()});
+    const first=ins.find(el=>!el.value);if(KIOSK){if(first)setTimeout(()=>kbOpen(first),150)}else if(first&&!matchMedia('(pointer:coarse)').matches)first.focus()});
 }
 const whoNames=items=>[...new Set(items.flatMap(i=>i.who||[]))];
 let busy=false;
@@ -940,7 +984,7 @@ $('#again').onclick=e=>{e.stopPropagation();reset();window.scrollTo(0,0)};
 if(ONLINE&&TOPIC!=='lokal'&&/github\.io$/.test(location.hostname)){$('#lnT').textContent=cfg.title;show('land')}
 else if(ONLINE)startOnline();
 $('#s3').onclick=()=>{if(!ONLINE&&Date.now()-partyAt>4500)reset()};
-function reset(){clearTimeout(window._rt);$('#who').classList.remove('on');if(whoDone)whoDone(null);clearTimeout(window._ph);$('#s3').classList.remove('ph2');cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
+function reset(){clearTimeout(window._rt);kbClose();$('#who').classList.remove('on');if(whoDone)whoDone(null);clearTimeout(window._ph);$('#s3').classList.remove('ph2');cart={};order=[];renderCart();show('s1');$('#lb').innerHTML='';$('#conf').innerHTML=''}
 
 /* =====================  PARTY-ANIMATION  ===================== */
 let partyAt=0;
